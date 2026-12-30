@@ -6,7 +6,7 @@ import { PLACES, placeOf } from '../renderer/games/cliff-bumpers/places.js';
 import { Shape } from '../renderer/games/cliff-bumpers/shape.js';
 import { solidsOf } from '../renderer/games/cliff-bumpers/solids.js';
 import { Learned } from '../renderer/games/cliff-bumpers/brain.js';
-import { Driver, danger } from '../renderer/games/cliff-bumpers/driver.js';
+import { Driver, MASTER, danger, master, skill } from '../renderer/games/cliff-bumpers/driver.js';
 
 const car = o => ({ x: 0, z: 0, a: 0, vx: 0, vz: 0, w: 0, y: 0, vy: 0, air: 1, boost: false, burst: 0, spent: false, jet: 0, hover: false, fill: 1, throttle: 0, steer: 0, state: 'drive', ...o });
 const l = 1.2, w = 0.75, inertia = (l * l + w * w) / 3, rules = { ...DEFAULTS, radius: 1e4, l, w }, run = (c, seconds, r = rules, each) => { for (let t = 0; t < seconds - 1e-9; t += MODEL.step) { drive(c, MODEL.step, r); each?.(c, t); } return c; };
@@ -49,8 +49,12 @@ test('learned drivers see the same from any side, also with more cars than they 
     const see = turn => { const A = flat({ cars: 12, radius: 20, scenery: 'volcano' }, 3), L = new Learned(undefined, undefined, seeded(1)), s = Math.sin(turn), k = Math.cos(turn), r = seeded(4); for (const c of A.cars) { const x = 24 * (r() - 0.5), z = 24 * (r() - 0.5), vx = 9 * (r() - 0.5), vz = 9 * (r() - 0.5); Object.assign(c, { x: x * k - z * s, z: x * s + z * k, vx: vx * k - vz * s, vz: vx * s + vz * k, a: 6 * r() + turn, w: r(), air: r() }); } const n = L.see(A, A.cars[2]); return [n, ...L.me, ...L.others.slice(0, n * 18)]; };
     const p = see(0), q = see(2.1); assert.equal(p[0], 7); p.forEach((v, i) => assert.ok(Math.abs(v - q[i]) < 1e-5 && Number.isFinite(v), `${i}: ${v} ${q[i]}`));
 });
+test('every level drives better than the one before, also between whole levels', () => {
+    for (let l = 1.25; l <= MASTER; l += 0.25) { const a = skill(l - 0.25), b = skill(l); for (const k of ['ahead', 'jets', 'hand', 'lead', 'care', 'dash', 'line']) assert.ok(b[k] > a[k], `${k} at ${l}`); for (const k of ['every', 'late', 'noise', 'pause', 'see', 'skew', 'trust']) assert.ok(b[k] < a[k], `${k} at ${l}`); }
+    for (let l = MASTER + 0.5; l <= 10; l += 0.25) { const a = master(l - 0.25), b = master(l); assert.ok(b.late < a.late && b.loose <= a.loose, `${l}`); }
+});
 test('levels 9 and 10: five learned drivers beat the best of the others, in every kind of arena, and at level 10 hardly ever fall', () => {
-    const play = (skill, scenery, seed) => { const r = seeded(seed), A = new Arena({ scenery, skill }, r), D = A.cars.map(() => new Driver(r)); while (!A.dead && !A.won && A.time < 40) { A.cars.forEach((c, i) => D[i].update(A, c, 1 / 60, i ? skill : 8.5)); A.step(1 / 60); } return A; };
+    const play = (skill, scenery, seed) => { const r = seeded(seed), A = new Arena({ scenery, skill }, r), D = A.cars.map(() => new Driver(r)); while (!A.dead && !A.won && A.time < 40) { A.cars.forEach((c, i) => D[i].update(A, c, 1 / 60, i ? skill : MASTER)); A.step(1 / 60); } return A; };
     for (const skill of [9, 10]) { let lost = 0, fell = 0; for (const [i, place] of ['volcano', 'desert', 'cavern', 'jungle', 'station', 'factory'].entries()) { const A = play(skill, place, i + 1); assert.ok(!A.won, `${skill} ${place}`); lost += A.dead; fell += A.cars.slice(1).filter(c => c.state !== 'drive').length; } assert.ok(lost >= 3, `skill ${skill}: the player lost ${lost} of 6`); if (skill === 10) assert.ok(fell <= 6, `${fell} fell`); }
 });
 test('who does nothing is pushed off', () => { for (const seed of [1, 2, 3]) assert.ok(level(seed, null, 4).dead); });

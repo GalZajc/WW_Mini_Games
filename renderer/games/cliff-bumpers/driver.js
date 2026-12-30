@@ -16,7 +16,7 @@
  * What the others do without this car is worked out once; a plan simulates one of them only from the moment it comes near.
  * Skill 1 to 10 sets how far it looks ahead, how often it thinks again, how late it reacts and how often it chooses badly, and in an
  * attack how well it aims and how much it cares about the edge; beginners attack as eagerly as the others.
- * Above skill MASTER a learned driver (brain.js) takes over, at first with a slow hand (`master`), at skill 10 without any.
+ * Above skill MASTER a learned driver (brain.js) takes over, at first with a slow hand (`master`), at skill 10 without it.
  */
 import { Learned } from './brain.js';
 import { MODEL, block, burstAir, copyCar, drive, isOff, meet, toggleLift } from './rules.js';
@@ -24,7 +24,10 @@ import { MODEL, block, burstAir, copyCar, drive, isOff, meet, toggleLift } from 
 /** What the drivers care about: own danger, a push over the edge, danger of the others, the middle, a good place behind a target. */
 const TASTE = Object.freeze({ own: 3.5, push: 6.5, risk: 4, middle: 0.5, line: 1.6 });
 const H = 1 / 24, SLICES = 4, mix = (a, b, t) => a + (b - a) * t;
-export const skill = level => { const t = (Math.max(1, Math.min(10, level)) - 1) / 9; return { ahead: mix(0.45, 1.35, t), every: mix(0.34, 0.09, t), late: mix(0.36, 0.03, t), noise: 1.5 * (1 - t) ** 1.5, near: Math.round(mix(1, 4, t)), jets: mix(0.12, 1, t),
+/** How well the attacking drivers drive (1-10) in levels 1, 2, 3 … up to MASTER: chosen so that every level is about equally much stronger than the one before (measured with tools/cliff-drivers/ladder.mjs). */
+const CRAFT = Object.freeze([1, 4, 5.3, 6.4, 7, 8.3, 9.4, 10]);
+const craft = level => { const x = Math.max(0, Math.min(CRAFT.length - 1.001, level - 1)), i = Math.floor(x); return mix(CRAFT[i], CRAFT[i + 1], x - i); };
+export const skill = level => { const t = (craft(level) - 1) / 9; return { ahead: mix(0.45, 1.35, t), every: mix(0.34, 0.09, t), late: mix(0.36, 0.03, t), noise: 1.5 * (1 - t) ** 1.5, near: Math.round(mix(1, 4, t)), jets: mix(0.12, 1, t),
     pause: mix(1.5, 0.6, t), see: mix(0.5, 0.08, t), hand: mix(0.4, 1, t), lead: mix(0.1, 1, t), skew: 0.2 * (1 - t), care: mix(0.12, 1.2, t ** 1.6), trust: mix(0.95, 0.35, t), dash: mix(0.6, 0.9, t), line: mix(0.1, 1, t) }; };
 /** An attack: how much a victim that others attack already is worth less, s it lasts at most, s after a hit, and after one that sent the victim towards the edge, how far it reaches (share of the arena), angle and distance (car lengths) at which the turbo goes on. */
 const RAID = Object.freeze({ crowd: 0.35, time: 3.2, follow: 0.25, press: 1.3, reach: 1.5, turbo: 0.17, from: 1.3, to: 5 });
@@ -32,7 +35,7 @@ const RAID = Object.freeze({ crowd: 0.35, time: 3.2, follow: 0.25, press: 1.3, r
 const TEMPER = Object.freeze({ calm: 6, more: 14, pause: 0.7, care: 0.65 });
 const temper = arena => Math.max(0, Math.min(1, (arena.now - (arena.fellAt || 0) - TEMPER.calm) / TEMPER.more));
 /** From where the learned drivers drive, and what holds them back: s from seeing to doing, and how often they do not take the best choice. */
-export const MASTER = 8.5; export const master = level => { const t = Math.max(0, Math.min(1, level - 9)); return { late: mix(0.1, 0, t), loose: mix(0.5, 0.15, t) }; };
+export const MASTER = 7.5; export const master = level => { const t = Math.min(1, level - 9); return t < 0 ? { late: mix(0.1, 0.115, -t), loose: mix(0.5, 0.53, -t) } : { late: mix(0.1, 0, t), loose: mix(0.5, 0.15, t) }; };
 const wrap = a => Math.atan2(Math.sin(a), Math.cos(a));
 /** Slowing down in the direction of travel, m/s^2: the brakes work along the car, across it only the tyres. */
 const braking = (arena, c) => { const v = Math.hypot(c.vx, c.vz), k = v > 0.5 ? Math.abs(c.vx * Math.sin(c.a) - c.vz * Math.cos(c.a)) / v : 0; return mix(arena.friction * MODEL.g, MODEL.brake * Math.min(2, arena.friction / MODEL.firm), k * k); };

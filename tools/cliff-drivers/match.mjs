@@ -1,12 +1,12 @@
 /**
  * Two kinds of drivers against each other by the real rules, in all places: node match.mjs A B [games] [cars] [limit s] [minds.js]
- * A driver is a skill (1-8.5 of driver.js, the ones without a network), or m[:seconds late[:looseness[:which mind]]], or idle.
+ * A driver is a level of the game (1-7.5 of driver.js, the ones without a network), or m[:seconds late[:looseness[:which mind]]], or idle.
  * Half of the cars are A (rounded up or down in turn), or with LONE=1 a single one, like the player in the game; then the game ends with it. Even games have the usual settings, odd ones random ones. FROM=20 begins with game 20, so that parts can run side by side.
  */
 import { pathToFileURL } from 'node:url'; import { resolve } from 'node:path';
-import { Arena, DEFAULTS, seeded } from '../../renderer/games/cliff-bumpers/rules.js'; import { Driver } from '../../renderer/games/cliff-bumpers/driver.js'; import { Learned, Mind } from '../../renderer/games/cliff-bumpers/brain.js'; import { PLACES } from '../../renderer/games/cliff-bumpers/places.js';
+import { Arena, DEFAULTS, seeded } from '../../renderer/games/cliff-bumpers/rules.js'; import { Driver, MASTER } from '../../renderer/games/cliff-bumpers/driver.js'; import { Learned, Mind } from '../../renderer/games/cliff-bumpers/brain.js'; import { PLACES } from '../../renderer/games/cliff-bumpers/places.js';
 const [, , a = 'm', b = '8', games = 40, cars = 6, limit = 90, file] = process.argv; let own = null; const from = +process.env.FROM || 0, lone = !!process.env.LONE, lives = []; if (file) { const { MINDS } = await import(pathToFileURL(resolve(file))); own = MINDS.map(m => new Mind(m)); }
-const make = (kind, r) => { const [m, late = 0, loose = 0.3, which] = kind.split(':'); if (m === 'idle') return { update() {} }; if (m !== 'm') { const d = new Driver(r); return { update: (A, c, dt) => d.update(A, c, dt, Math.min(8.5, +m)) }; } const L = new Learned(undefined, { late: +late, loose: +loose }, r); if (own) L.mind = own[which ?? own.length - 1]; return L; };
+const make = (kind, r) => { const [m, late = 0, loose = 0.3, which] = kind.split(':'); if (m === 'idle') return { update() {} }; if (m !== 'm') { const d = new Driver(r); return { update: (A, c, dt) => d.update(A, c, dt, Math.min(MASTER, +m)) }; } const L = new Learned(undefined, { late: +late, loose: +loose }, r); if (own) L.mind = own[which ?? own.length - 1]; return L; };
 let wa = 0, wb = 0, draw = 0, time = 0, share = 0, cost = 0, calls = 0; const falls = [0, 0], by = {};
 for (let g = from; g < from + +games; g++) {
     const r = seeded(g * 71 + 5), n = +cars || 2 + Math.floor(r() * 7), S = { ...DEFAULTS, bumps: 0, cars: n, scenery: PLACES[g % PLACES.length].key }; if (g % 20 >= 10) Object.assign(S, { radius: 11 + 16 * r(), friction: 0.3 + 1.5 * r(), topSpeed: 8 + 9 * r(), thrust: 22 + 24 * r(), tank: 0.8 + 1.2 * r() }); let A; try { A = new Arena(S, r); } catch { continue; }

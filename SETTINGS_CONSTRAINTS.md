@@ -172,7 +172,8 @@ Avti so togi pravokotniki z enako maso; pade tisti, ki ima sredino zunaj roba
   pozitivni, avtov je 2–24 (celo število, skupaj z igralcem), prožnost 0–1.
   `skill` je spretnost nasprotnikov v prvi stopnji (1–10), `skillStep` njen
   prirastek na stopnjo in je lahko nič; nad 10 se jim namesto tega hitreje polni
-  rezervoar. Nad 8,5 vozijo naučeni vozniki (`brain.js`, `minds.js`; učenje v `tools/cliff-drivers`): pri 9 z zakasnitvijo 0,1 s, pri 10 brez nje. Kdor pade, ker je napadel igralca in ga zgrešil (do 1,6 s po napadu), šteje kot igralčev. `bumps` ni več nastavitev igre (tla so vedno ravna), v pravilih pa ostaja: višina najvišje grbine ali globina najgloblje kotanje v m (0 so ravna
+  rezervoar. Koraki med stopnjami od 1 do 9 so po izmerjeni moči približno enaki (`CRAFT` v `driver.js`, meritev `tools/cliff-drivers/ladder.mjs`).
+  Nad 7,5 vozijo naučeni vozniki (`brain.js`, `minds.js`; učenje v `tools/cliff-drivers`): pri 8 z zakasnitvijo 0,115 s, pri 9 z 0,1 s, pri 10 brez nje. Kdor pade, ker je napadel igralca in ga zgrešil (do 1,6 s po napadu), šteje kot igralčev. `bumps` ni več nastavitev igre (tla so vedno ravna), v pravilih pa ostaja: višina najvišje grbine ali globina najgloblje kotanje v m (0 so ravna
   tla), rob je vedno raven; teren je v vsaki stopnji nov. Avti morajo stati v krogu na 56 % polmera, zato so prevelike ali
   preštevilne kombinacije zavrnjene. Rezultat je stopnja plus delež nasprotnikov,
   ki jih je v njej zbil igralec. Arene niso vse okrogle: `radius` (Arena Size) je

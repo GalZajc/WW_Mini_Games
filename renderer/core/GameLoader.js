@@ -7,31 +7,33 @@
  */
 export const DEFAULT_GAME_ORDER = Object.freeze([
     'reromo-tetris',           // tetris
-    'rubiks-cuboid',           // rubik
-    'tabletop',                // board, card, dice and billiard games
-    'pogo-cloud-jump',         // pogo jump
-    'flappy',                  // flappy
-    'bulkhead',                // cube through walls, 3D tunnel and 2D river
-    'colloid-climb',           // microscopic climb over colloid particles
-    'ice-run',                 // bobsled against the computed perfect run
+    'eggo-mania',              // eggo mania
     'cliff-bumpers',           // bumper cars on a round rock
-    'sky-pilot-3d',            // ski pilot 3D
-    'dino-runner',             // dino runner
-    'rod-balance',             // rod balance
-    'wheelie-balance',         // wheeelie balance
-    'cup-shuffle',             // cup shuffle
-    'robot-island',            // robot island
-    'curve-memory',            // curve memory
-    'rhythm-memory',           // rhythm memory
-    'number-memory',           // number memory
-    'reaction-time',           // reaction time
-    'click-speed',             // click speed
-    'cup-and-ball',            // cup and ball
+    'flappy',                  // flappy collection
+    'pogo-cloud-jump',         // pogo jump
+    'tabletop',                // board, card, dice and billiard games
+    'rubiks-cuboid',           // rubik
     'flow-lines',              // connect the color pairs
+    'dino-runner',             // dino runner
+    'cup-shuffle',             // cup shuffle
+    'sky-pilot-3d',            // ski pilot 3D
+    'bulkhead',                // cube through walls, 3D tunnel and 2D river
+    'rhythm-memory',           // rhythm memory
+    'curve-memory',            // curve memory
+    'wheelie-balance',         // wheelie balance
+    'rod-balance',             // rod balance
+    'ice-run',                 // bobsled against the computed perfect run
+    'robot-island',            // robot island
+    'reaction-time',           // reaction time
     'sudoku',                  // sudoku
-    'spherical-bowl-balance',  // sperical bowl
+    'number-memory',           // number memory
+    'click-speed',             // click speed
+    // Not fun yet; may be reworked.
     'lava-path-tilt',          // lava path tilt
+    'colloid-climb',           // microscopic climb over colloid particles
     'tarzan-swing',            // tarzan swing
+    'cup-and-ball',            // cup and ball
+    'spherical-bowl-balance',  // spherical bowl
     'standing-swing-jump',     // swing jump
 ]);
 

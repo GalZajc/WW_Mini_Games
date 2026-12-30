@@ -172,7 +172,7 @@ export class World {
         const G = new THREE.BufferGeometry(); G.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); G.setAttribute('color', new THREE.Float32BufferAttribute(C, 3)); G.setIndex(I); G.computeVertexNormals(); if (to - from > 0.999) { const N = G.attributes.normal; for (let i = 0; i <= rows; i++) { const a = i * n, b = a + around; for (let k = 0; k < 3; k++) { const v = (N.array[a * 3 + k] + N.array[b * 3 + k]) / 2; N.array[a * 3 + k] = N.array[b * 3 + k] = v; } } } if (beds) return this.soil(G, beds); G.setAttribute('kind', new THREE.BufferAttribute(new Float32Array(P.length / 3).fill(-1), 1)); const M = this.stone({ seam: 0, grain: 1, double: true, crisp: true, chips: 0.4, ...stone }); M.flatShading = facets; return this.add(G, M, order);
     }
     /**
-     * Animals that swim or fly on circles: list of [distance, height, angle, size, speed in m/s, tilt]; `x`, `z` the middle. `bend` moves the
+     * Animals that swim or fly on circles and look to +z: list of [distance, height, angle, size, speed in m/s, tilt]; `x`, `z` the middle. `bend` moves the
      * body from side to side (fish) or up and down (`up`: whales, rays), `beat` per second. With `leap` (m) they jump out of the water every `period` s. One draw for all.
      */
     swim(geometry, list, { x = 0, z = 0, bend = 0.12, beat = 1.2, up = false, wings = 0, length = 5, material = null, bob = 1, leap = 0, period = 2.2 } = {}) {
