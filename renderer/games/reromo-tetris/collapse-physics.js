@@ -1,3 +1,4 @@
+import { specializeContact } from './collapse-constraints.js';
 import * as planck from './vendor/planck/dist/planck.mjs';
 import { rockingOscillation } from './rocking-physics.js';
 
@@ -490,7 +491,12 @@ export function createCollapseSimulation({
     const finished = () => timedOut || (stopWhenSettled && settled);
 
     world.on('pre-solve', contact => {
-        const kinds = [fixtureKind(contact.getFixtureA()), fixtureKind(contact.getFixtureB())];
+        const a = fixtureKind(contact.getFixtureA()), b = fixtureKind(contact.getFixtureB());
+        if (a === 'piece' && b === 'piece') {
+            contact.setFriction(physics.pieceFriction);
+            return;
+        }
+        const kinds = [a, b];
         const hasPiece = kinds.includes('piece');
         const hasPlatform = kinds.includes('platform');
         const hasPlatformWall = kinds.includes('platform-wall');
@@ -509,12 +515,13 @@ export function createCollapseSimulation({
         else if (hasPiece) contact.setFriction(physics.pieceFriction);
     });
     world.on('begin-contact', contact => {
+        specializeContact(contact);
         if (rocking && contactHasKinds(contact, 'platform', 'ground')) groundContacts.add(contact);
     });
     world.on('end-contact', contact => {
         groundContacts.delete(contact);
     });
-    world.on('post-solve', (contact, impulse) => {
+    if (rocking && rollingFriction > 0) world.on('post-solve', (contact, impulse) => {
         if (rocking && contactHasKinds(contact, 'platform', 'ground')) {
             lastGroundNormalForce += contactNormalImpulse(impulse) / Math.max(lastGroundStepSeconds, COLLAPSE_NUMERICS.zeroEpsilon);
         }
@@ -612,9 +619,15 @@ export function createCollapseSimulation({
         * Math.max(physics.gravity * cellSize, COLLAPSE_NUMERICS.zeroEpsilon);
     let energyCeiling = allDynamicBodies.reduce((sum, body) => sum + kineticEnergy(body)
         - body.getMass() * physics.gravity * body.getWorldCenter().y, 0);
+    const energyBefore = allDynamicBodies.map(() => ({ x: 0, y: 0, angle: 0, kinetic: 0 }));
     function captureEnergy() {
-        return allDynamicBodies.map(body => ({ x: body.getWorldCenter().x, y: body.getWorldCenter().y,
-            angle: body.getAngle(), kinetic: kineticEnergy(body) }));
+        for (let i = 0; i < allDynamicBodies.length; i++) {
+            const body = allDynamicBodies[i], before = energyBefore[i], center = body.getWorldCenter();
+            before.x = center.x;
+            before.y = center.y;
+            before.angle = body.getAngle();
+            before.kinetic = kineticEnergy(body);
+        }
     }
     function removeNumericalContactEnergy(before, h) {
         let available = 0, actual = 0, potential = 0;
@@ -644,16 +657,16 @@ export function createCollapseSimulation({
         }
     }
 
-    function step(stepSeconds) {
+    function step(stepSeconds, options) {
         // `step` is the render-facing boundary.  It may receive a delayed
         // frame, but integration is always split at the catch-up cap and can
         // never continue beyond the finite collapse budget.
         let remaining = Math.max(0, finiteNumber(stepSeconds, 0));
         if (remaining === 0) {
             if (!finished()) world.step(0, COLLAPSE_NUMERICS.velocityIterations, COLLAPSE_NUMERICS.positionIterations);
-            return snapshot();
+            return snapshot(options);
         }
-        if (finished()) return snapshot();
+        if (finished()) return snapshot(options);
         while (remaining > COLLAPSE_NUMERICS.zeroEpsilon && !finished()) {
             const available = maxSeconds - elapsed;
             if (available <= COLLAPSE_NUMERICS.zeroEpsilon) {
@@ -676,7 +689,7 @@ export function createCollapseSimulation({
                 applyRollingResistance(h);
                 lastGroundNormalForce = 0;
                 lastGroundStepSeconds = h;
-                const energyBefore = captureEnergy();
+                captureEnergy();
                 world.step(h, COLLAPSE_NUMERICS.velocityIterations, COLLAPSE_NUMERICS.positionIterations);
                 // Observe the solver's motion BEFORE the energy safeguard
                 // changes velocities. Numerical braking is not evidence of rest.
@@ -690,13 +703,7 @@ export function createCollapseSimulation({
                 });
                 removeNumericalContactEnergy(energyBefore, h);
                 elapsed = Math.min(maxSeconds, elapsed + h);
-                const touching = new Set();
-                for (let contact = world.getContactList(); contact; contact = contact.getNext()) {
-                    if (!contact.isTouching() || !contact.isEnabled()) continue;
-                    touching.add(contact.getFixtureA().getBody()); touching.add(contact.getFixtureB().getBody());
-                }
-                quietSeconds = !moving && (allDynamicBodies.length === 0 || allDynamicBodies.every(body => bodyIsSettled(body, touching)))
-                    ? quietSeconds + h : 0;
+                quietSeconds = !moving && allDynamicBodies.every(bodyIsSettled) ? quietSeconds + h : 0;
                 settled = allDynamicBodies.length === 0 || (elapsed >= COLLAPSE_NUMERICS.minimumObservationSeconds
                     && quietSeconds >= COLLAPSE_NUMERICS.settleHoldSeconds);
                 frameRemaining -= h;
@@ -704,17 +711,15 @@ export function createCollapseSimulation({
             }
             remaining -= frame;
         }
-        return snapshot();
+        return snapshot(options);
     }
 
     function collectContactData() {
+        world.syncCollapseManifolds?.();
         const contacts = [];
-        const touchingBodies = new Set();
         const seen = new Set();
         for (let contact = world.getContactList(); contact; contact = contact.getNext()) {
             if (!contact.isTouching() || !contact.isEnabled()) continue;
-            touchingBodies.add(contact.getFixtureA().getBody());
-            touchingBodies.add(contact.getFixtureB().getBody());
             const manifold = contact.getWorldManifold(null);
             if (!manifold || !manifold.pointCount) continue;
             for (let i = 0; i < manifold.pointCount; i++) {
@@ -725,10 +730,17 @@ export function createCollapseSimulation({
                 contacts.push({ x: point.x, y: point.y });
             }
         }
-        return { contacts, touchingBodies };
+        return { contacts };
     }
 
-    function bodyIsSettled(body, touchingBodies) {
+    function hasContact(body) {
+        for (let edge = body.getContactList(); edge; edge = edge.next) {
+            if (edge.contact.isTouching() && edge.contact.isEnabled()) return true;
+        }
+        return false;
+    }
+
+    function bodyIsSettled(body) {
         // Sleeping is a solver result, but retain the contact guard for awake
         // bodies so a free-falling body at a numerical apex is not mistaken
         // for a resting stack.  A sleeping body is accepted because Planck
@@ -749,11 +761,15 @@ export function createCollapseSimulation({
         // is not settled until it has a real contact or Planck has put it to
         // sleep.  This also keeps small but persistent zero-friction slides
         // from being declared done merely because a time limit elapsed.
-        return touchingBodies.has(body);
+        return hasContact(body);
     }
 
-    function snapshot() {
-        const contactData = collectContactData();
+    // Full diagnostic snapshots retain independent cells and contact points.
+    // The animation only needs poses, so share immutable local geometry.
+    const geometry = new Map([...pieceRecords].map(([id, records]) => [id,
+        Object.freeze(records.map(({ x, y, value }) => Object.freeze({ x, y, value })))]));
+
+    function snapshot({ contacts = true } = {}) {
         let oscillation = null;
         if (platformBody) {
             let mass = 0, sx = 0, sy = 0, inertiaAtCircle = 0;
@@ -773,7 +789,7 @@ export function createCollapseSimulation({
             if (!body) continue;
             const position = body.getPosition();
             const velocity = body.getLinearVelocity();
-            const records = pieceRecords.get(group.id) || [];
+            const cells = geometry.get(group.id);
             bodySnapshots.push({
                 id: group.id,
                 x: position.x,
@@ -782,7 +798,7 @@ export function createCollapseSimulation({
                 vx: velocity.x,
                 vy: velocity.y,
                 omega: body.getAngularVelocity(),
-                cells: records.map(record => ({ x: record.x, y: record.y, value: record.value })),
+                cells: contacts ? cells.map(cell => ({ ...cell })) : cells,
             });
         }
         const platformSnapshot = platformBody ? (() => {
@@ -804,10 +820,10 @@ export function createCollapseSimulation({
             settled,
             quietSeconds,
             timedOut,
-            hasRestContacts: allDynamicBodies.every(body => !body.isAwake() || contactData.touchingBodies.has(body)),
+            hasRestContacts: allDynamicBodies.every(body => !body.isAwake() || hasContact(body)),
             elapsed,
             maxSeconds,
-            contacts: contactData.contacts,
+            contacts: contacts ? collectContactData().contacts : [],
         };
     }
 

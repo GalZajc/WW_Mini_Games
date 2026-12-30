@@ -1,6 +1,7 @@
+import { createCollapseSprites } from './collapse-sprites.js';
 import { TETRIS_MODES, isCartesianMode, isStructuralMode, isRockingMode, formatSprintTime } from './tetris-modes.js';
 import { rockingGeometry, rockingAssembly, rockingKinematics, rockingAcceleration, stepRocking, rowsToCollapse } from './rocking-physics.js';
-import { createCollapseSimulation } from './collapse-physics.js';
+import { PhysicsRunner } from './physics-runner.js';
 import { recoverGrid, observeRecoveryRest } from './collapse-recovery.js';
 import { findGridFallBodies } from './grid-fall.js';
 import { createRockingViewport, rockingFrame, FRAME_INSET } from './rocking-viewport.js';
@@ -351,6 +352,10 @@ export default class ReRoMoTetris extends BaseGame {
     }
 
     _initializeRun() {
+        this.physicsRunner?.dispose();
+        this.physicsRunner = new PhysicsRunner();
+        this.pendingEquilibrium = null;
+        this.collapseDisplay = this.collapseOutlines = this.collapseSprites = null;
         this.sprintElapsed = 0;
         this.sprintTick = null;
         this.bestSprintSeconds = null;
@@ -374,11 +379,12 @@ export default class ReRoMoTetris extends BaseGame {
             : null;
         this.pieceIdentityGrid = this.structuralBodyGrid || (isCartesianMode(this.settings.mode)
             ? Array.from({ length: this.rows }, () => new Int32Array(this.columns)) : null);
-        this.lockedOutlinePath = null;
+        this._invalidateLockedBoard();
         this.nextStructuralBodyId = 1;
         this.structuralPhysics = isStructuralMode(this.settings.mode)
             ? this._structuralPhysicsFromSettings()
             : null;
+        if (this.structuralPhysics) this.physicsRunner.prepare();
         this.structuralAnalysis = null;
         this.toppling = null;
         this.collapseSimulation = null;
@@ -463,6 +469,11 @@ export default class ReRoMoTetris extends BaseGame {
     }
 
     destroy() {
+        this.pendingEquilibrium = this.gridRecovery = null;
+        this.collapseSimulation?.close?.();
+        this.physicsRunner?.dispose();
+        this.collapseSimulation = this.collapseSnapshot = this.collapseDisplay = this.collapseOutlines = this.collapseSprites = null;
+        this._invalidateLockedBoard();
         this._runToken++;
         this._projectionBuildToken++;
         this.input?.cancelListen();
@@ -702,17 +713,24 @@ export default class ReRoMoTetris extends BaseGame {
     }
 
     _updateRocking(dt) {
-        const before = `${this.rocking.angle},${this.rocking.omega},${this.rocking.alpha}`;
+        const { angle, omega, alpha } = this.rocking;
         stepRocking(this.rocking, this.rockingShape, this.rockingMass, this.structuralPhysics,
             this.settings.rockingRollingFriction, dt);
         if (this.rocking.tipped) return this._beginCollapse('platform');
-        if (before !== `${this.rocking.angle},${this.rocking.omega},${this.rocking.alpha}`) {
-            this._rebuildProjectionCache();
+        if (angle !== this.rocking.angle || omega !== this.rocking.omega || alpha !== this.rocking.alpha) {
+            this._updateRockingLayout();
             this.invalidate();
             if (this.state === 'settling-grid' && this._checkStructuralEquilibrium()) return true;
             if (!this.lineClear && this._beginStructuralToppleIfNeeded()) return true;
         }
         return false;
+    }
+
+    _updateRockingLayout() {
+        // The camera is fixed. Only the frame and widget positions move.
+        if (!this.rockingViewport || !this.projection?.rectangular) return this._rebuildProjectionCache();
+        this.layout = this._calculateLayout();
+        this.ui?.syncLayout(this.layout);
     }
 
     _beginRockingRender(cache) {
@@ -724,7 +742,7 @@ export default class ReRoMoTetris extends BaseGame {
         ctx.moveTo(this.layout.board.x, y + shape.sag * pixelsPerMeter);
         ctx.lineTo(this.layout.board.x + this.layout.board.width, y + shape.sag * pixelsPerMeter);
         ctx.stroke();
-        const position = this.collapseSnapshot?.platform || { ...rockingKinematics(shape, this.rocking), angle: this.rocking.angle };
+        const position = (this.collapseDisplay || this.collapseSnapshot)?.platform || { ...rockingKinematics(shape, this.rocking), angle: this.rocking.angle };
         ctx.save();
         ctx.translate(x + position.x * pixelsPerMeter, y + position.y * pixelsPerMeter);
         ctx.rotate(position.angle); ctx.translate(-x, -y);
@@ -746,7 +764,7 @@ export default class ReRoMoTetris extends BaseGame {
             this.ctx.fillRect(cache.x + column * cache.cellSize, cache.y + row * cache.cellSize, cache.cellSize, cache.cellSize);
         };
         for (const cell of this.overhangGrid.values()) {
-            if (!this.toppling?.bodyIdSet.has(cell.bodyId)) draw(cell.row, cell.column, cell.value,
+            if (!this.collapseSnapshot || !this.toppling?.bodyIdSet.has(cell.bodyId)) draw(cell.row, cell.column, cell.value,
                 this.lineClear?.flashOn && this.lineClear.rowSet.has(cell.row) ? 0.25 : 1);
         }
         if (this.currentPiece && !this.lineClear) {
@@ -789,7 +807,7 @@ export default class ReRoMoTetris extends BaseGame {
             this.restart();
             return;
         }
-        if (this.projectionLoading || this.projectionError) return;
+        if (this.projectionLoading || this.projectionError || this.pendingEquilibrium) return;
         if (this.state === 'won' || this.state === 'gameover') return;
         this._advanceSprintClock();
         if (this.state === 'recovering') {
@@ -798,8 +816,8 @@ export default class ReRoMoTetris extends BaseGame {
         }
         if (this.state === 'toppling') {
             const checkNow = this.input.isActionJustDown('checkCollapse');
-            // The contact integrator subdivides the full elapsed time itself.
-            // The app's capped gameplay dt would cause slow motion below 20 FPS.
+            // The integrator subdivides elapsed time. The background runner
+            // also bounds its backlog when solving slower than real time.
             this._updateToppling(checkNow ? 0 : frameDt, checkNow);
             return;
         }
@@ -1389,7 +1407,7 @@ export default class ReRoMoTetris extends BaseGame {
         this._markPieceGrounded();
         const storedValue = piece.entry.index + 1;
         const structuralBodyId = this.pieceIdentityGrid ? this.nextStructuralBodyId++ : 0;
-        this.lockedOutlinePath = null;
+        this._invalidateLockedBoard();
         for (const block of blocks) {
             if (this._cellAt(block.r, block.phi) !== 0) {
                 this._gameOver();
@@ -1475,7 +1493,7 @@ export default class ReRoMoTetris extends BaseGame {
             this.pieceIdentityGrid = split.bodyGrid;
             this.nextStructuralBodyId = split.nextBodyId;
         }
-        this.lockedOutlinePath = null;
+        this._invalidateLockedBoard();
         this.lineClear = null;
         this._completeLineClear(count);
     }
@@ -1511,8 +1529,14 @@ export default class ReRoMoTetris extends BaseGame {
         this.invalidate();
     }
 
+    _invalidateLockedBoard() {
+        this.lockedOutlinePath = this.lockedPaths = null;
+        this.equilibriumWorkspace = null;
+        this.supportChecked = false;
+    }
+
     _storeLockedCell(cell, erase = false) {
-        this.lockedOutlinePath = null;
+        this._invalidateLockedBoard();
         const { row, column, value, bodyId } = cell;
         if (column < 0 || column >= this.columns) {
             if (erase) this.overhangGrid.delete(`${row},${column}`);
@@ -1548,7 +1572,7 @@ export default class ReRoMoTetris extends BaseGame {
         const falling = this.gridFalling;
         if (!falling) return;
         if (this.rocking) this._updateRocking(dt);
-        if (this.state === 'toppling') return;
+        if (this.state === 'toppling' || this.pendingEquilibrium) return;
         falling.elapsed += dt * 1000;
         const interval = Math.max(1, this.gameSpeed);
         let iterations = 0;
@@ -1569,35 +1593,63 @@ export default class ReRoMoTetris extends BaseGame {
             falling.bodies = remaining;
             this._refreshRockingMass();
             this.invalidate();
-            if (this._checkStructuralEquilibrium()) return;
-            if (!remaining.length) {
-                this.gridFalling = null;
-                this.state = 'playing';
-                this.currentPiece = falling.resumePiece;
-                const fullRows = rowsToCollapse(this._lockedCells(), this.rows, this.columns,
-                    this.settings.mode, this.structuralPhysics.blockMassKg, this.settings.rockingCollapseMassKg);
-                if (fullRows.length) {
-                    this.currentPiece = null;
-                    this.lineClear = { rows: fullRows, rowSet: new Set(fullRows), elapsed: 0, phase: 0, flashOn: true };
-                } else if (!this._beginStructuralToppleIfNeeded()) {
-                    if (this.currentPiece) this._refreshPieceProjection();
-                    else this._spawnPiece();
-                }
-                return;
-            }
+            const landed = !remaining.length;
+            if (this._checkStructuralEquilibrium(landed ? () => this._finishGridFall(falling) : null)) return;
+            if (landed) return this._finishGridFall(falling);
+        }
+    }
+
+    _finishGridFall(falling) {
+        this.gridFalling = null;
+        this.state = 'playing';
+        this.currentPiece = falling.resumePiece;
+        const fullRows = rowsToCollapse(this._lockedCells(), this.rows, this.columns,
+            this.settings.mode, this.structuralPhysics.blockMassKg, this.settings.rockingCollapseMassKg);
+        if (fullRows.length) {
+            this.currentPiece = null;
+            this.lineClear = { rows: fullRows, rowSet: new Set(fullRows), elapsed: 0, phase: 0, flashOn: true };
+        } else if (!this._beginStructuralToppleIfNeeded()) {
+            if (this.currentPiece) this._refreshPieceProjection();
+            else this._spawnPiece();
         }
     }
 
     _beginStructuralToppleIfNeeded() {
         if (!this.structuralBodyGrid || this.state !== 'playing') return false;
-        if (this._beginGridFallIfNeeded()) return true;
+        // Connectivity changes only on a grid edit, never on a tilt.
+        if (!this.supportChecked) {
+            if (this._beginGridFallIfNeeded()) return true;
+            this.supportChecked = true;
+        }
         return this._checkStructuralEquilibrium();
     }
 
-    _checkStructuralEquilibrium() {
+    _checkStructuralEquilibrium(onStable = null) {
         if (this.recoveryGraceSeconds > 0) return false;
         const frame = this._structuralFrame();
-        this.structuralAnalysis = analyzeStructuralStability(frame.grid, frame.physics);
+        const workspace = this.equilibriumWorkspace ??= this.physicsRunner?.workspace() || {};
+        const result = analyzeStructuralStability(frame.grid, frame.physics, workspace);
+        if (!result.then) return this._applyEquilibrium(result);
+
+        // Only pause advancement of this board. Restart and pause still work,
+        // and a result from a discarded run can never start a new collapse.
+        this.pendingEquilibrium = result;
+        result.then(analysis => {
+            if (this.pendingEquilibrium !== result) return;
+            this.pendingEquilibrium = null;
+            if (!this._applyEquilibrium(analysis)) onStable?.();
+        }, error => {
+            if (this.pendingEquilibrium !== result) return;
+            this.pendingEquilibrium = null;
+            this.physicsRunner.disable(error);
+            this.equilibriumWorkspace = null;
+            if (!this._checkStructuralEquilibrium(onStable)) onStable?.();
+        });
+        return true;
+    }
+
+    _applyEquilibrium(analysis) {
+        this.structuralAnalysis = analysis;
         const instability = this.structuralAnalysis.instability;
         if (!instability) return false;
         // A wall coefficient alone cannot hold an unloaded vertical face.
@@ -1624,7 +1676,10 @@ export default class ReRoMoTetris extends BaseGame {
             instability: this.structuralAnalysis?.instability };
         this._recordCollapseDiagnostic('simulating');
         this.recoveryRest = null;
-        this.collapseSimulation = createCollapseSimulation({
+        this.collapseDisplay = this.collapseOutlines = this.collapseSprites = null;
+        this.manualCheckPending = false;
+        this.physicsRunner ??= new PhysicsRunner();
+        this.collapseSimulation = this.physicsRunner.collapse({
             cells, rows: this.rows, columns: this.columns, physics: this.structuralPhysics,
             rockingShape: this.rockingShape, rockingState: this.rocking,
             rollingFriction: this.settings.rockingRollingFriction,
@@ -1646,13 +1701,26 @@ export default class ReRoMoTetris extends BaseGame {
 
     _updateToppling(dt, checkNow = false) {
         if (!this.collapseSimulation) return;
-        this.collapseSnapshot = this.collapseSimulation.step(dt)
+        checkNow ||= this.manualCheckPending;
+        const snapshot = this.collapseSimulation.step(checkNow ? 0 : dt, { contacts: false })
             || this.collapseSimulation.snapshot();
-        this.toppling.elapsed = this.collapseSnapshot.elapsed;
-        if (this.rocking) this._rebuildProjectionCache();
+        if (!snapshot) {
+            this.manualCheckPending = checkNow;
+            return;
+        }
+        const unchanged = this.collapseSnapshot === snapshot && this.toppling.elapsed === snapshot.elapsed;
+        this.collapseSnapshot = snapshot;
+        this.collapseDisplay = checkNow ? null : this.collapseSimulation.display?.(snapshot, dt);
+        this.toppling.elapsed = snapshot.elapsed;
+        if (this.rocking) this._updateRockingLayout();
         this.invalidate();
+        if (unchanged && !checkNow) return;
         this.recoveryRest = observeRecoveryRest(this.collapseSnapshot, this.recoveryRest, this.structuralPhysics.cellSizeMeters);
         if (this.recoveryRest?.ready || checkNow) {
+            if (this.collapseSimulation.contactPoints) snapshot.contacts = this.collapseSimulation.contactPoints();
+            this.collapseSimulation.close?.();
+            this.collapseDisplay = null;
+            if (this.rocking) this._updateRockingLayout();
             if (this.collapseDiagnostic) {
                 this.collapseDiagnostic.manualCheck = checkNow;
             }
@@ -1772,7 +1840,7 @@ export default class ReRoMoTetris extends BaseGame {
 
     _cartesianSceneBounds() {
         const s = this.structuralPhysics?.cellSizeMeters || 1;
-        const pose = this.collapseSnapshot?.platform || (this.rocking
+        const pose = (this.collapseDisplay || this.collapseSnapshot)?.platform || (this.rocking
             ? { ...rockingKinematics(this.rockingShape, this.rocking), angle: this.rocking.angle }
             : { x: 0, y: 0, angle: 0 });
         const ct = Math.cos(pose.angle), st = Math.sin(pose.angle);
@@ -1790,11 +1858,15 @@ export default class ReRoMoTetris extends BaseGame {
         }
         for (const cell of this.overhangGrid?.values() || []) for (const dx of [0, 1]) for (const dy of [0, 1])
             local(cell.column + dx - this.columns / 2, cell.row + dy - this.rows);
-        for (const body of this.collapseSnapshot?.bodies || []) for (const cell of body.cells) {
+        for (const body of (this.collapseDisplay || this.collapseSnapshot)?.bodies || []) {
             const c = Math.cos(body.angle), t = Math.sin(body.angle);
-            for (const dx of [-s / 2, s / 2]) for (const dy of [-s / 2, s / 2])
-                include((body.x + c * (cell.x + dx) - t * (cell.y + dy)) / s,
-                    (body.y + t * (cell.x + dx) + c * (cell.y + dy)) / s);
+            const radius = (Math.abs(c) + Math.abs(t)) * 0.5;
+            for (const cell of body.cells) {
+                const x = (body.x + c * cell.x - t * cell.y) / s;
+                const y = (body.y + t * cell.x + c * cell.y) / s;
+                include(x - radius, y - radius);
+                include(x + radius, y + radius);
+            }
         }
         return { minX, maxX, minY, maxY };
     }
@@ -1868,11 +1940,23 @@ export default class ReRoMoTetris extends BaseGame {
         for (const cell of recovered.cells) candidate._storeLockedCell(cell);
         candidate._refreshRockingMass();
         const frame = candidate._structuralFrame();
-        const analysis = analyzeStructuralStability(frame.grid, frame.physics);
+        const workspace = this.physicsRunner?.workspace() || {};
+        const analysis = analyzeStructuralStability(frame.grid, frame.physics, workspace);
         // The completed physical trajectory and vertex alignment decide
         // recovery. A fresh static prediction must not relabel an intact
         // structure as already toppled.
-        this.gridRecovery = { candidate, analysis, elapsed: 0 };
+        const recovery = this.gridRecovery = { candidate, analysis, workspace, elapsed: 0 };
+        if (analysis.then) {
+            recovery.analysis = null;
+            analysis.then(result => {
+                if (this.gridRecovery === recovery) recovery.analysis = result;
+            }, error => {
+                if (this.gridRecovery !== recovery) return;
+                this.physicsRunner.disable(error);
+                recovery.workspace = {};
+                recovery.analysis = analyzeStructuralStability(frame.grid, frame.physics, recovery.workspace);
+            });
+        }
         this._recordCollapseDiagnostic('recovered');
         this.state = 'recovering';
         this.audio?.playTetrisRecovery?.(this.settings.sfxVolume * RECOVERY_EFFECT.soundGain);
@@ -1884,15 +1968,16 @@ export default class ReRoMoTetris extends BaseGame {
         if (!recovery) return;
         recovery.elapsed += dt;
         this.invalidate();
-        if (recovery.elapsed < RECOVERY_EFFECT.seconds) return;
+        if (recovery.elapsed < RECOVERY_EFFECT.seconds || !recovery.analysis) return;
         for (const key of ['grid', 'structuralBodyGrid', 'pieceIdentityGrid', 'overhangGrid', 'rocking', 'rockingMass']) this[key] = recovery.candidate[key];
         this.structuralAnalysis = recovery.analysis;
         this.recoveryGraceSeconds = RECOVERY_EFFECT.recheckDelaySeconds;
         this.gridRecovery = null;
         this.collapseSimulation = null;
-        this.collapseSnapshot = null;
+        this.collapseSnapshot = this.collapseDisplay = this.collapseOutlines = this.collapseSprites = null;
         this.toppling = null;
-        this.lockedOutlinePath = null;
+        this._invalidateLockedBoard();
+        this.equilibriumWorkspace = recovery.workspace;
         this.state = 'playing';
         this.currentPiece = this.collapseResumePiece;
         this.collapseResumePiece = null;
@@ -1968,7 +2053,7 @@ export default class ReRoMoTetris extends BaseGame {
 
     _rebuildProjectionCache() {
         if (!this.canvas || this.w <= 0 || this.h <= 0) return;
-        this.lockedOutlinePath = null;
+        this.lockedOutlinePath = this.lockedPaths = this.collapseOutlines = this.collapseSprites = null;
         const buildToken = ++this._projectionBuildToken;
         this.layout = this._calculateLayout();
         const board = this.layout.board;
@@ -2234,7 +2319,7 @@ export default class ReRoMoTetris extends BaseGame {
         return true;
     }
 
-    _buildVisualState() {
+    _buildVisualState(skipLocked = false) {
         const length = this.rows * this.columns;
         const kinds = this.visualKinds?.length === length
             ? this.visualKinds
@@ -2247,13 +2332,13 @@ export default class ReRoMoTetris extends BaseGame {
         kinds.fill(CELL_KIND.EMPTY);
         pieces.fill(-1);
 
-        for (let row = 0; row < this.rows; row++) {
+        if (!skipLocked) for (let row = 0; row < this.rows; row++) {
             const flashing = this.lineClear?.flashOn && this.lineClear.rowSet.has(row);
             for (let phi = 0; phi < this.columns; phi++) {
                 const stored = this.grid[row][phi];
                 if (!stored) continue;
                 const bodyId = this.structuralBodyGrid?.[row]?.[phi] || 0;
-                if (this.toppling?.bodyIdSet.has(bodyId)) continue;
+                if (this.collapseSnapshot && this.toppling?.bodyIdSet.has(bodyId)) continue;
                 const index = row * this.columns + phi;
                 kinds[index] = flashing ? CELL_KIND.FLASH : CELL_KIND.LOCKED;
                 pieces[index] = stored - 1;
@@ -2281,7 +2366,7 @@ export default class ReRoMoTetris extends BaseGame {
                 if (currentLowest[phi] === -32768 || end === 32767) continue;
                 for (let row = Math.max(0, start); row < Math.min(this.rows, end); row++) {
                     const index = row * this.columns + phi;
-                    if (kinds[index] !== CELL_KIND.EMPTY) continue;
+                    if (kinds[index] !== CELL_KIND.EMPTY || (skipLocked && this.grid[row][phi])) continue;
                     kinds[index] = CELL_KIND.DROP_PATH;
                     pieces[index] = piece.entry.index;
                     activeIndices.push(index);
@@ -2291,7 +2376,7 @@ export default class ReRoMoTetris extends BaseGame {
                 for (const block of ghostBlocks) {
                     if (block.r < 0 || block.r >= this.rows || block.phi < 0 || block.phi >= this.columns) continue;
                     const index = block.r * this.columns + block.phi;
-                    if (kinds[index] > CELL_KIND.DROP_PATH) continue;
+                    if (kinds[index] > CELL_KIND.DROP_PATH || (skipLocked && this.grid[block.r][block.phi])) continue;
                     if (kinds[index] === CELL_KIND.EMPTY) activeIndices.push(index);
                     kinds[index] = CELL_KIND.GHOST;
                     pieces[index] = piece.entry.index;
@@ -2305,7 +2390,7 @@ export default class ReRoMoTetris extends BaseGame {
                 pieces[index] = piece.entry.index;
             }
         }
-        return { kinds, pieces, activeIndices };
+        return { kinds, pieces, activeIndices, skipLocked };
     }
 
     render() {
@@ -2325,7 +2410,8 @@ export default class ReRoMoTetris extends BaseGame {
             this.lastRenderDurationMs = performance.now() - started;
             return;
         }
-        const visual = this._buildVisualState();
+        const visual = this.collapseSnapshot ? null : this._buildVisualState(
+            Boolean(this.structuralBodyGrid && !this.lineClear?.flashOn));
 
         if (this.settings.mode === 'circular') this._renderCircular(visual);
         else if (isCartesianMode(this.settings.mode)) this._renderRectangular(visual);
@@ -2473,28 +2559,45 @@ export default class ReRoMoTetris extends BaseGame {
     }
 
     _renderStructuralToppling() {
-        const cache = this.projection.rectangular, snapshot = this.collapseSnapshot;
+        const cache = this.projection.rectangular, snapshot = this.collapseDisplay || this.collapseSnapshot;
         if (!cache || !snapshot) return;
         const ctx = this.ctx, size = this.structuralPhysics.cellSizeMeters;
         const scale = cache.cellSize / size;
         const originX = cache.x + cache.gridWidth / 2, originY = cache.y + cache.gridHeight;
-        for (const body of snapshot.bodies) {
-            ctx.save();
-            ctx.translate(originX + body.x * scale, originY + body.y * scale);
-            ctx.rotate(body.angle);
+        ctx.save();
+        const base = ctx.getTransform();
+        let color;
+        const sprites = this.collapseSprites ??= createCollapseSprites(snapshot.bodies, size,
+            cache.cellSize, this.settings.pieceOutlineWidth, this._pieceBoundaryPath) || false;
+        for (let index = 0; index < snapshot.bodies.length; index++) {
+            const body = snapshot.bodies[index];
+            const c = Math.cos(body.angle), t = Math.sin(body.angle);
+            const x = originX + body.x * scale, y = originY + body.y * scale;
+            ctx.setTransform(base.a * c + base.c * t, base.b * c + base.d * t,
+                base.c * c - base.a * t, base.d * c - base.b * t,
+                base.a * x + base.c * y + base.e, base.b * x + base.d * y + base.f);
+            if (sprites) {
+                sprites(ctx, index);
+                continue;
+            }
             for (const cell of body.cells) {
-                ctx.fillStyle = POLYOMINO_CATALOG.all[cell.value - 1]?.color || '#ccc';
+                const next = POLYOMINO_CATALOG.all[cell.value - 1]?.color || '#ccc';
+                if (color !== next) ctx.fillStyle = color = next;
                 ctx.fillRect((cell.x - size / 2) * scale, (cell.y - size / 2) * scale, cache.cellSize, cache.cellSize);
             }
             // Relative cell coordinates can have a fractional COM offset;
             // quantize only the lookup lattice, never the rendered transform.
             const first = body.cells[0];
-            if (first) {
-                const cells = body.cells.map(c => ({ row: Math.round((c.y - first.y) / size), column: Math.round((c.x - first.x) / size) }));
-                this._drawPieceOutline(this._pieceBoundaryPath(cells, cache.cellSize, (first.x - size / 2) * scale, (first.y - size / 2) * scale));
+            if (first && this.settings.pieceOutlineWidth > 0) {
+                const outlines = this.collapseOutlines ??= new Map();
+                if (!outlines.has(body.id)) {
+                    const cells = body.cells.map(c => ({ row: Math.round((c.y - first.y) / size), column: Math.round((c.x - first.x) / size) }));
+                    outlines.set(body.id, this._pieceBoundaryPath(cells, cache.cellSize, (first.x - size / 2) * scale, (first.y - size / 2) * scale));
+                }
+                this._drawPieceOutline(outlines.get(body.id));
             }
-            ctx.restore();
         }
+        ctx.restore();
     }
 
     _renderRectangular(visual) {
@@ -2502,6 +2605,19 @@ export default class ReRoMoTetris extends BaseGame {
         if (this.rocking) this._beginRockingRender(cache);
         ctx.fillStyle = this.settings.rectBackgroundColor;
         ctx.fillRect(cache.x, cache.y, cache.gridWidth, cache.gridHeight);
+        if (visual?.skipLocked) {
+            if (!this.lockedPaths) {
+                this.lockedPaths = new Map();
+                for (let r = 0; r < this.rows; r++) for (let c = 0; c < this.columns; c++) {
+                    const stored = this.grid[r][c];
+                    if (!stored) continue;
+                    if (!this.lockedPaths.has(stored)) this.lockedPaths.set(stored, new Path2D());
+                    this.lockedPaths.get(stored).rect(cache.x + c * cache.cellSize, cache.y + r * cache.cellSize,
+                        cache.cellSize, cache.cellSize);
+                }
+            }
+            for (const [stored, path] of this.lockedPaths) this._fillVisualPath(path, CELL_KIND.LOCKED, stored - 1);
+        }
         if (!this.collapseSnapshot) for (const index of visual.activeIndices)
             this._fillVisualPath(this._rectangularCellPath(cache, index), visual.kinds[index], visual.pieces[index]);
         ctx.globalAlpha = 1;

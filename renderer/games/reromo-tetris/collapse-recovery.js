@@ -19,20 +19,39 @@ export const COLLAPSE_RECOVERY_NUMERICS = Object.freeze({
 // motion must not prevent recovery; resume that deck motion instead of braking it.
 export function observeRecoveryRest(snapshot, previous, cellSizeMeters) {
     const elapsed = Number(snapshot?.elapsed);
-    const vertices = [];
     const frame = snapshot?.platform || { x: 0, y: 0, angle: 0 };
+    if (!Number.isFinite(elapsed)) return null;
+    const limit = cellSizeMeters * COLLAPSE_RECOVERY_NUMERICS.restDriftCells;
+    const cf = Math.cos(-frame.angle), sf = Math.sin(-frame.angle);
+    const vertices = [];
+    let unchanged = previous && elapsed > previous.elapsed;
     for (const body of snapshot?.bodies || []) {
+        const bx = finiteNumber(body.x), by = finiteNumber(body.y);
+        if (!Number.isFinite(bx) || !Number.isFinite(by)) return null;
+        const angle = finiteNumber(body.angle, 0), c = Math.cos(angle), s = Math.sin(angle);
         for (const cell of body.cells || []) {
-            const geometry = makeWorldCorners(body, cell, cellSizeMeters);
-            if (!geometry) return null;
-            vertices.push(...geometry.corners.map(point => inverseTransform(point, frame)));
+            const local = bodyCellCenter(cell, cellSizeMeters);
+            if (!local) return null;
+            // Keep the original corner order and the full-interval anchors.
+            // Avoid per-corner temporary objects and repeated trig calls.
+            for (let i = 0; i < 4; i++) {
+                const x = local.x + (i & 2 ? local.half : -local.half);
+                const y = local.y + (i & 1 ? local.half : -local.half);
+                const dx = bx + (c * x - s * y) - frame.x;
+                const dy = by + (s * x + c * y) - frame.y;
+                const vx = cf * dx - sf * dy, vy = sf * dx + cf * dy;
+                const anchor = unchanged && previous.vertices[vertices.length];
+                if (!anchor || Math.hypot(vx - anchor.x, vy - anchor.y) > limit) unchanged = false;
+                vertices.push({ x: vx, y: vy });
+            }
         }
     }
-    if (!vertices.length && snapshot?.platform) vertices.push({ x: 0, y: 0 });
-    if (!Number.isFinite(elapsed) || !vertices.length) return null;
-    const limit = cellSizeMeters * COLLAPSE_RECOVERY_NUMERICS.restDriftCells;
-    const unchanged = previous && elapsed > previous.elapsed && previous.vertices.length === vertices.length
-        && vertices.every((p, i) => Math.hypot(p.x - previous.vertices[i].x, p.y - previous.vertices[i].y) <= limit);
+    if (!vertices.length && snapshot?.platform) {
+        vertices.push({ x: 0, y: 0 });
+        unchanged = unchanged && Math.hypot(previous.vertices[0].x, previous.vertices[0].y) <= limit;
+    }
+    if (!vertices.length) return null;
+    unchanged = unchanged && previous.vertices.length === vertices.length;
     const since = unchanged ? previous.since : elapsed;
     const halfPeriod = unchanged ? previous.halfPeriod : snapshot.oscillation?.halfPeriod;
     const hold = Math.max(COLLAPSE_RECOVERY_NUMERICS.restHoldSeconds, halfPeriod || 0);

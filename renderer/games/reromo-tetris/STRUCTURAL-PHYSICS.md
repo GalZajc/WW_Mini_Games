@@ -98,6 +98,16 @@ Rocking checks are repeated as the moving platform advances. A line clear in
 either structural family refreshes the locked-cell mass and splits disconnected
 body identifiers before the next check.
 
+The live game also tests solid columns in a moving frame. Each square passes
+its load through its base, including the moment from shear. A wall-to-wall
+row can instead transmit horizontal loads at mid-height by compression.
+Holes, overhangs or unbalanced loads return to the general tests. For a
+coupled equilibrium, the game retains a sparse factorization of the active
+reactions while the locked board is unchanged. Every reuse checks the force
+and moment residuals and nonnegative contact forces. An inconclusive check
+requires another solve. Large solves run on a worker and the game waits for
+the decision before advancing the board.
+
 ## Detached grid pieces and rigid collapse
 
 Entirely unsupported bodies with no fixed support path descend one integer row
@@ -120,8 +130,10 @@ The collision arc has at most 2 degrees per segment and uses one convex hull,
 with analytic mass and inertia. The private Planck vertex capacity is explicitly
 increased before constructing it: silent truncation would remove parts of the
 arc. Solid static floor polygons avoid edge-collider scratch-buffer limits.
-Contact slop is 0.1 mm. A half-second interval of low velocities is required to
-report rest; an instantaneous turning point is not enough. Ground under the
+Contact slop is 0.1 mm. The solver observes at least two seconds and requires
+one second of low velocities to report rest. Gameplay separately tracks
+vertex drift relative to the deck and the return of a rocking platform.
+Ground under the
 rocker uses the platform/floor coefficient for fallen pieces. The platform itself
 uses high ground traction and the separate rolling resistance torque.
 These are numerical rigid-contact approximations, not a deformation model.
@@ -132,7 +144,56 @@ boundary is stroked; internal grid edges are not made thicker. Disconnected
 remains acquire separate body IDs after clearing rows. Locked outline paths
 are reused until the geometry or board changes.
 
+Large collapses run off the UI thread in fixed 1/240 s steps. The worker
+returns poses and shares the initial geometry across animation frames.
+Only drawing interpolates between poses. Recovery and the manual check
+use completed physics snapshots. The runner buffers at most 0.1 s of pending
+work. When a step takes longer than its real-time duration, motion slows
+down without dropping collisions or increasing the integration step.
+The synchronous simulation API retains full contact snapshots by default.
+
+The worker loads the bundled `collapse-kernel.wasm` and compares its first
+four steps with the JavaScript solver before using it. If loading or this
+check fails, the worker continues with JavaScript. The kernel specializes
+the vendored Planck 1.5.0 polygon contacts and island solver for the fixed
+piece geometry. It keeps double precision, warm impulses, contact order,
+and the 12 velocity and 8 position iterations. Planck still maintains the
+dynamic tree and handles the rocking platform's contact with the ground.
+The energy guard and rolling resistance run on every integration step.
+Dense boards also reuse a padded sprite atlas for drawing rotated pieces.
+
+The binary is part of the portable game. To rebuild after changing
+`tools/collapse-kernel.c`, use Zig 0.14.1 with floating point contraction
+disabled and repeat the physics comparisons.
+
+```powershell
+Set-Location -LiteralPath 'C:\Users\galza\Igre\pc\Moje Igrce\WW Mini Games\renderer\games\reromo-tetris'
+zig cc -target wasm32-freestanding -O3 -ffp-contract=off -fno-fast-math -nostdlib '-Wl,--no-entry' -s tools/collapse-kernel.c -o collapse-kernel.wasm
+node --test tests/dense-physics.test.mjs
+```
+
 ## Validation and timing
+
+The dense-board benchmarks save their settings, CSV timings and summaries
+under `tests/OUTPUT`. The Node benchmark measures computation per simulated
+frame, alternating solver order and comparing all returned body states.
+The separate offscreen Electron test measures rendering cadence,
+main-thread work and simulated time advanced during collapse. Its
+`realtimeRatio` divides simulated time by wall time over the measured
+frames. A value near 1 means the simulation kept pace with the display.
+The default 24 × 18 board starts with 216 pieces. Removing a support
+leaves 215 pieces, or 107 with `--squares`. The `--narrow` fixture uses
+10 × 20. The `--frictionless-fixed` option sets all three friction
+coefficients to zero only in the structural run.
+
+```powershell
+Set-Location -LiteralPath 'C:\Users\galza\Igre\pc\Moje Igrce\WW Mini Games'
+node renderer/games/reromo-tetris/tests/dense-benchmark.mjs
+node renderer/games/reromo-tetris/tests/dense-electron.cjs
+node renderer/games/reromo-tetris/tests/dense-electron.cjs --frictionless-fixed
+node renderer/games/reromo-tetris/tests/dense-electron.cjs --squares --frictionless-fixed
+node renderer/games/reromo-tetris/tests/dense-electron.cjs --narrow
+```
 
 The focused rocking checks are run with:
 

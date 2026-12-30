@@ -3,6 +3,8 @@ const runtime = new URL('./vendor/highs/', import.meta.url);
 let loadHighs;
 if (globalThis.process?.versions?.node && globalThis.process?.type !== 'renderer') {
     loadHighs = (await import('./vendor/highs/highs.js')).default;
+} else if (typeof globalThis.importScripts === 'function') {
+    loadHighs = globalThis.Module;
 } else {
     await new Promise((resolve, reject) => {
         const script = document.createElement('script');

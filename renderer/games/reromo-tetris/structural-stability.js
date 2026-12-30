@@ -1,3 +1,4 @@
+import { prepareMovingColumns } from './moving-columns.js';
 import { structuralSolver, STRUCTURAL_SOLVER_OPTIONS } from './structural-solver.js';
 import { gridFrameLoad } from './rocking-physics.js';
 import { StructuralReactionCache } from './structural-reaction-cache.js';
@@ -576,9 +577,16 @@ function columnCertificate(grid, physics) {
         minimumMarginCells, instability: null, dimensions: { rows, columns }, solver: 'column-certificate' };
 }
 
-export function analyzeStructuralStability(bodyGrid, rawPhysics = {}) {
+// The optional gameplay workspace lives for one locked board only. It
+// retains topology, never a stability verdict. Loads change at every angle.
+export function analyzeStructuralStability(bodyGrid, rawPhysics = {}, workspace = null) {
     const normalized = normalizeStructuralPhysics(rawPhysics);
     const forceCoupled = rawPhysics?.forceCoupled === true;
+    if (workspace && normalized.frame && !forceCoupled) {
+        if (workspace.columns === undefined) workspace.columns = prepareMovingColumns(bodyGrid);
+        const solid = workspace.columns?.(normalized);
+        if (solid) return solid;
+    }
     const simpleFloor = normalized.floorMinColumn === 0 && normalized.floorMaxColumn >= (bodyGrid?.[0]?.length || 0);
     const simpleGravity = !normalized.frame;
     const columns = !forceCoupled && simpleFloor && simpleGravity ? columnCertificate(bodyGrid, normalized) : null;
@@ -587,7 +595,7 @@ export function analyzeStructuralStability(bodyGrid, rawPhysics = {}) {
         bodies: [...bodyMapFromGrid(bodyGrid).values()], groups: [], contacts: [],
         minimumMarginCells: null, instability: null, solver: 'zero-gravity' };
     const fast = !forceCoupled && simpleFloor && simpleGravity ? analyzeVerticalCertificate(bodyGrid, rawPhysics) : {
-        stable: false, physics: normalized, bodies: [...bodyMapFromGrid(bodyGrid).values()],
+        stable: false, physics: normalized, bodies: workspace?.entries ?? [...bodyMapFromGrid(bodyGrid).values()],
         groups: [], contacts: [], minimumMarginCells: null, instability: null,
     };
     fast.solver = 'vertical-certificate';
@@ -595,21 +603,11 @@ export function analyzeStructuralStability(bodyGrid, rawPhysics = {}) {
     // a compound certificate must also satisfy equilibrium of each member.
     if (fast.stable && fast.groups.every(group => group.bodyIds.length === 1)) return fast;
     const physics = fast.physics;
-    const bodies = new Map(fast.bodies.map(body => [body.id, body]));
+    const bodies = workspace?.bodies ?? new Map(fast.bodies.map(body => [body.id, body]));
     if (!bodies.size) return { ...fast, stable: true, instability: null };
-    summarizeBodies(bodies);
-    const contacts = contactEndpoints(bodyGrid, bodies, physics);
-    const points = contacts.flatMap(point => {
-        const mu = contactFriction(point, physics);
-        if (!mu) return [point];
-        // Extreme rays of the Coulomb cone: N >= 0 and |T| <= mu N.
-        return [-1, 1].map(sign => ({ ...point,
-            // Equivalent cone rays with unit length keep large friction
-            // coefficients from magnifying the LP feasibility residual.
-            nx: (point.nx - sign * mu * point.ny) / Math.hypot(1, mu),
-            ny: (point.ny + sign * mu * point.nx) / Math.hypot(1, mu),
-        }));
-    });
+    if (!workspace?.bodies) summarizeBodies(bodies);
+    const contacts = workspace?.contacts ?? contactEndpoints(bodyGrid, bodies, physics);
+    if (workspace && physics.frame) Object.assign(workspace, { entries: fast.bodies, bodies, contacts });
     for (const body of bodies.values()) {
         const frame = physics.frame;
         const g = physics.gravity, scale = physics.cellSizeMeters;
@@ -620,12 +618,37 @@ export function analyzeStructuralStability(bodyGrid, rawPhysics = {}) {
         body.forceY = load.fy / (g || 1);
         body.momentLoad = load.torque / (scale * (g || 1));
     }
+    // A previous coupled solve means the greedy distribution was already
+    // inconclusive. Verify its sparse reaction basis before rebuilding it.
+    if (rawPhysics.reuseReactions !== false && workspace?.points && workspace.cache?.solve(bodies, workspace.points)) {
+        return { ...fast, stable: true, instability: null, solver: 'coupled-equilibrium',
+            virtualWork: 0, reusedReactions: true };
+    }
     const certificate = forceCoupled ? null : contactForceCertificate(bodies, contacts, physics);
     if (certificate) return { ...fast, stable: true, instability: null, solver: 'contact-certificate',
         groups: certificate.groups, contactReactions: certificate.reactions, minimumMarginCells: certificate.margin };
     if (!physics.pieceFriction && !physics.platformFriction && !physics.wallFriction && !physics.frame &&
         rigidFailureIsAdmissible(fast.instability, contacts, bodies)) return fast;
-    const cachedForces = rawPhysics.reuseReactions !== false ? reactionCache.solve(bodies, points) : null;
+    const points = workspace?.points ?? contacts.flatMap(point => {
+        const mu = contactFriction(point, physics);
+        if (!mu) return [point];
+        // Extreme rays of the Coulomb cone: N >= 0 and |T| <= mu N.
+        return [-1, 1].map(sign => ({ ...point,
+            // Equivalent cone rays with unit length keep large friction
+            // coefficients from magnifying the LP feasibility residual.
+            nx: (point.nx - sign * mu * point.ny) / Math.hypot(1, mu),
+            ny: (point.ny + sign * mu * point.nx) / Math.hypot(1, mu),
+        }));
+    });
+    if (workspace && physics.frame) workspace.points = points;
+    const cache = workspace ? (workspace.cache ??= new StructuralReactionCache()) : reactionCache;
+    const cachedForces = !workspace && rawPhysics.reuseReactions !== false ? cache.solve(bodies, points) : null;
+    if (workspace?.solve && bodies.size >= workspace.minimumBodies) {
+        return workspace.solve(bodyGrid, physics).then(({ result, forces }) => {
+            if (forces && physics.frame) cache.remember(bodies, points, forces);
+            return { ...fast, ...result, physics };
+        });
+    }
     const { solution, motions } = cachedForces ? {
         solution: { ObjectiveValue: 0, Rows: [...cachedForces].map(force => ({ Dual: -force })) }, motions: null,
     } : solveCoupledEquilibrium(bodies, points);
@@ -633,8 +656,14 @@ export function analyzeStructuralStability(bodyGrid, rawPhysics = {}) {
         + Math.abs(body.forceX) + Math.abs(body.forceY) + Math.abs(body.momentLoad), 0);
     const stable = solution.ObjectiveValue <= EQUILIBRIUM_RELATIVE_TOLERANCE * Math.max(1, loadScale);
     if (stable && !cachedForces && rawPhysics.reuseReactions !== false) {
-        reactionCache.remember(bodies, points, Float64Array.from(points,
+        cache.remember(bodies, points, Float64Array.from(points,
             (_, index) => Math.max(0, -solution.Rows[index].Dual)));
+    }
+    if (workspace && stable) {
+        if (workspace.exportForces) workspace.forces = Float64Array.from(points,
+            (_, index) => Math.max(0, -solution.Rows[index].Dual));
+        return { ...fast, stable, instability: null, solver: 'coupled-equilibrium',
+            virtualWork: solution.ObjectiveValue, reusedReactions: false };
     }
     const contactReactions = points.map((point, index) => ({
         ...point, forceN: Math.max(0, -solution.Rows[index].Dual) * physics.blockMassKg * physics.gravity,
