@@ -1,9 +1,18 @@
 import assert from 'node:assert/strict';
-import {readFileSync} from 'node:fs';
+import {existsSync,readdirSync} from 'node:fs';
 import {once} from 'node:events';
 import WebSocket from 'ws';
 const base=process.env.WW_TEST_URL||'http://127.0.0.1:8895';
-const catalog=JSON.parse(readFileSync(new URL('./dist/catalog.json',import.meta.url)));
+const response=await fetch(base+'/catalog.json');
+assert.equal(response.status,200);
+const catalog=await response.json();
+const games=new URL('../renderer/games/',import.meta.url);
+const expected=readdirSync(games).filter(id=>existsSync(new URL(id+'/config.json',games)));
+assert.deepEqual(catalog.map(game=>game._id).sort(),expected.sort());
+if(process.env.WW_EXPECT_COMMIT){
+ const revision=await fetch(base+'/_ww-build.txt');
+ assert.equal((await revision.text()).trim(),process.env.WW_EXPECT_COMMIT);
+}
 for(const p of ['/',...catalog.map(g=>'/'+g._id),'/tabletop/chess','/reromo-tetris/survival/mobius','/controller','/eggo-mania/online']){
  const response=await fetch(base+p,{headers:{accept:'text/html'}});
  assert.equal(response.status,200,p);
