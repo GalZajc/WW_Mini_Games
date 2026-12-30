@@ -246,6 +246,10 @@ export class BaseGame {
      */
     restart() {
         this.destroy();
+        // A 3D game that gave its graphics context back needs a fresh canvas; the old one can never draw again.
+        if (this.canvas?.id === 'game-canvas-3d' && this.canvas.getContext('webgl2')?.isContextLost()) {
+            this.canvas = this.app.renewCanvas3d();
+        }
         this.init();
     }
 

@@ -1,4 +1,5 @@
 import { BaseGame } from '../../core/BaseGame.js';
+import { INK, desk, paper, text, title } from '../../core/backdrop2d.js';
 import { requireFiniteNumber, requireInteger } from '../../core/SettingsValidation.js';
 import { bindModeGallery, modeGalleryMarkup } from '../../components/ModeGallery.js';
 import {
@@ -380,16 +381,9 @@ export default class SudokuGame extends BaseGame {
 
     render() {
         const ctx = this.ctx;
-        this.clear('#86d5f7');
+        desk(ctx, this.w, this.h);
         if (this.phase === 'generating') {
-            ctx.textAlign = 'center';
-            ctx.fillStyle = '#252a30';
-            ctx.font = '800 25px Inter,sans-serif';
-            ctx.fillText('Generating a uniquely solvable Sudoku…', this.w / 2, this.h * 0.44);
-            ctx.fillStyle = '#30363d';
-            ctx.fillRect(this.w * 0.25, this.h * 0.5, this.w * 0.5, 12);
-            ctx.fillStyle = '#42aee1';
-            ctx.fillRect(this.w * 0.25, this.h * 0.5, this.w * 0.5 * this.generationProgress, 12);
+            title(ctx, 'Preparing a sudoku with one solution', this.w / 2, this.h * 0.45, 21); const bw = 260, bx = (this.w - bw) / 2; ctx.fillStyle = 'rgba(244,228,196,.2)'; ctx.fillRect(bx, this.h * 0.5, bw, 4); ctx.fillStyle = INK.brass; ctx.fillRect(bx, this.h * 0.5, bw * this.generationProgress, 4);
             return;
         }
         if (!this.grid) return;
@@ -399,14 +393,14 @@ export default class SudokuGame extends BaseGame {
         const boardY = (this.h - boardSize) * 0.5;
         const cell = boardSize / this.size;
         this.layout = { boardX, boardY, boardSize, cell, palette: [] };
-        ctx.fillStyle = '#f8fbfd';
-        ctx.fillRect(boardX, boardY, boardSize, boardSize);
+        paper(ctx, boardX - 15, boardY - 15, boardSize + 30, boardSize + 30);
+        for (let r = 0; r < this.size / this.blockRows; r++) for (let q = 0; q < this.size / this.blockColumns; q++) if ((r + q) % 2) { ctx.fillStyle = 'rgba(150,100,46,.10)'; ctx.fillRect(boardX + q * this.blockColumns * cell, boardY + r * this.blockRows * cell, this.blockColumns * cell, this.blockRows * cell); }
         for (let row = 0; row < this.size; row++) {
             for (let column = 0; column < this.size; column++) {
                 const x = boardX + column * cell;
                 const y = boardY + row * cell;
                 if (this.selected?.row === row && this.selected?.column === column) {
-                    ctx.fillStyle = this.candidateMode ? '#ffe8b3' : '#d2effc';
+                    ctx.fillStyle = this.candidateMode ? 'rgba(196,120,70,.32)' : 'rgba(220,174,94,.45)';
                     ctx.fillRect(x, y, cell, cell);
                 }
                 const value = this.grid[row][column];
@@ -418,23 +412,23 @@ export default class SudokuGame extends BaseGame {
             ctx.beginPath();
             ctx.moveTo(boardX + index * cell, boardY);
             ctx.lineTo(boardX + index * cell, boardY + boardSize);
-            ctx.strokeStyle = index % this.blockColumns === 0 ? '#252a30' : '#9ba7b0';
-            ctx.lineWidth = index % this.blockColumns === 0 ? 2.6 : 0.7;
+            ctx.strokeStyle = index % this.blockColumns === 0 ? '#3a2110' : 'rgba(90,56,28,.45)';
+            ctx.lineWidth = index % this.blockColumns === 0 ? 1.9 : 0.7;
             ctx.stroke();
             ctx.beginPath();
             ctx.moveTo(boardX, boardY + index * cell);
             ctx.lineTo(boardX + boardSize, boardY + index * cell);
-            ctx.strokeStyle = index % this.blockRows === 0 ? '#252a30' : '#9ba7b0';
-            ctx.lineWidth = index % this.blockRows === 0 ? 2.6 : 0.7;
+            ctx.strokeStyle = index % this.blockRows === 0 ? '#3a2110' : 'rgba(90,56,28,.45)';
+            ctx.lineWidth = index % this.blockRows === 0 ? 1.9 : 0.7;
             ctx.stroke();
         }
         this._drawPalette(ctx, boardX + boardSize + 18, boardY, sideSpace - 28);
         if (this.phase === 'complete') {
-            ctx.fillStyle = 'rgba(30,34,39,.82)';
+            ctx.fillStyle = 'rgba(36,20,10,.9)';
             ctx.fillRect(boardX, boardY + boardSize * 0.38, boardSize, boardSize * 0.24);
             ctx.textAlign = 'center';
             ctx.fillStyle = '#fff';
-            ctx.font = '900 27px Inter,sans-serif';
+            ctx.font = '600 27px "Palatino Linotype", Palatino, Georgia, serif';
             ctx.fillText('Solved!', boardX + boardSize / 2, boardY + boardSize * 0.49);
             ctx.font = '12px Inter,sans-serif';
             ctx.fillText(`${this.elapsed.toFixed(1)} s · ${this.mistakes} mistakes`, boardX + boardSize / 2, boardY + boardSize * 0.55);
@@ -449,12 +443,12 @@ export default class SudokuGame extends BaseGame {
             ctx.arc(x, y, cell * 0.34, 0, Math.PI * 2);
             ctx.fillStyle = colorForValue(value, this.size);
             ctx.fill();
-            ctx.strokeStyle = fixed ? '#20252b' : '#ffffff';
+            ctx.strokeStyle = fixed ? '#2c180c' : 'rgba(255,250,235,.9)';
             ctx.lineWidth = fixed ? 2 : 1.3;
             ctx.stroke();
         } else {
-            ctx.fillStyle = fixed ? '#20252b' : '#137dad';
-            ctx.font = `${fixed ? '800' : '650'} ${Math.max(11, cell * 0.48)}px Inter,sans-serif`;
+            ctx.fillStyle = fixed ? INK.dark : INK.blue;
+            ctx.font = `${fixed ? '700' : '500'} ${Math.max(11, cell * 0.54)}px "Palatino Linotype", Palatino, Georgia, serif`;
             ctx.fillText(value <= 9 ? String(value) : String.fromCharCode(55 + value), x, y);
         }
     }
@@ -474,7 +468,7 @@ export default class SudokuGame extends BaseGame {
             } else {
                 ctx.textAlign = 'center';
                 ctx.textBaseline = 'middle';
-                ctx.fillStyle = '#58636d';
+                ctx.fillStyle = INK.soft;
                 ctx.font = `${Math.max(6, cell / columns * 0.55)}px Inter,sans-serif`;
                 ctx.fillText(value <= 9 ? String(value) : String.fromCharCode(55 + value), cx, cy);
             }
@@ -482,15 +476,8 @@ export default class SudokuGame extends BaseGame {
     }
 
     _drawPalette(ctx, x, y, width) {
-        ctx.fillStyle = 'rgba(35,40,46,.94)';
-        ctx.fillRect(x - 8, y, width + 16, Math.min(this.h - y - 10, this.size * 34 + 96));
-        ctx.textAlign = 'left';
-        ctx.fillStyle = '#f2f5f7';
-        ctx.font = '800 15px Inter,sans-serif';
-        ctx.fillText(this.candidateMode ? 'Candidate notes' : 'Enter value', x, y + 23);
-        ctx.font = '10px Inter,sans-serif';
-        ctx.fillStyle = '#bac4cc';
-        ctx.fillText('Right-click a cell for notes · N toggles', x, y + 41);
+        title(ctx, this.candidateMode ? 'Notes' : 'Values', x, y + 16, 17, INK.cream, 'left');
+        text(ctx, 'Right-click a cell for notes, N switches', x, y + 36, 10.5, INK.dim, 'left');
         const columns = this.size > 9 ? 4 : 3;
         const itemSize = Math.min(36, (width - 8) / columns);
         for (let value = 1; value <= this.size; value++) {
@@ -499,15 +486,12 @@ export default class SudokuGame extends BaseGame {
             const itemX = x + column * itemSize;
             const itemY = y + 52 + row * itemSize;
             this.layout.palette.push({ value, x: itemX, y: itemY, size: itemSize - 3 });
-            ctx.fillStyle = '#4b545c';
-            ctx.fillRect(itemX, itemY, itemSize - 3, itemSize - 3);
+            ctx.fillStyle = '#f1e2c2'; ctx.beginPath(); ctx.roundRect(itemX, itemY, itemSize - 3, itemSize - 3, 4); ctx.fill();
             this._drawValue(ctx, value, itemX + (itemSize - 3) / 2, itemY + (itemSize - 3) / 2, itemSize - 3, false);
         }
-        ctx.textAlign = 'left';
-        ctx.fillStyle = '#d3dbe1';
-        ctx.font = '11px Inter,sans-serif';
-        ctx.fillText(`${this.blockRows}×${this.blockColumns} blocks · ${this.clues} clues`, x, y + 65 + Math.ceil(this.size / columns) * itemSize);
-        ctx.fillText(`${this.elapsed.toFixed(1)} s · ${this.mistakes} mistakes`, x, y + 82 + Math.ceil(this.size / columns) * itemSize);
+        const below = y + 65 + Math.ceil(this.size / columns) * itemSize;
+        text(ctx, `${this.blockRows}×${this.blockColumns} blocks · ${this.clues} clues`, x, below, 11, INK.dim, 'left');
+        text(ctx, `${this.elapsed.toFixed(1)} s · ${this.mistakes} mistakes`, x, below + 17, 11, INK.dim, 'left');
     }
 
     destroy() {

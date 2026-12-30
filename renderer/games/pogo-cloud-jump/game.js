@@ -1,3 +1,5 @@
+import { inPixels, meadowLayers, plank as woodenPlank } from '../../core/backdrop2d.js';
+import { stats, tile } from '../../core/scenery2d.js';
 import { BaseGame } from '../../core/BaseGame.js';
 import { requireFiniteNumber, requirePositiveNumber } from '../../core/SettingsValidation.js';
 
@@ -543,6 +545,7 @@ export default class PogoCloudJumpGame extends BaseGame {
 
         ctx.fillStyle = grad;
         ctx.fillRect(0, 0, width, height);
+        if (altitude < 90) inPixels(ctx, (w, h, k) => { const L = meadowLayers(h), up = altitude * MODEL.pixelsPerMetre * k; ctx.globalAlpha = 1 - Math.max(0, altitude - 45) / 45; tile(ctx, L.clouds, this.elapsed * 6, w, (up * 0.12) % (h * 0.9)); tile(ctx, L.clouds, 300 + this.elapsed * 9, w, (up * 0.12) % (h * 0.9) - h * 0.9); tile(ctx, L.hills, 0, w, up * 0.35 + h * 0.1); tile(ctx, L.trees, 240, w, up * 0.6 + h * 0.08); tile(ctx, L.field, 0, w, up * 0.8 + h * 0.07); ctx.globalAlpha = 1; });
 
         if (altitude > 40) {
             const starAlpha = Math.min(1, (altitude - 40) / 40);
@@ -562,58 +565,9 @@ export default class PogoCloudJumpGame extends BaseGame {
         const ppm = MODEL.pixelsPerMetre;
         const pos = this._toScreen(plank.x, plank.y, screenWidth);
         const w = plank.width * ppm;
-        const h = 18; // Crisp straight green wooden plank
+        const h = 18;
 
-        ctx.save();
-        ctx.translate(pos.x, pos.y);
-
-        // Drop shadow under the plank
-        ctx.fillStyle = 'rgba(0, 30, 60, 0.22)';
-        ctx.beginPath();
-        ctx.roundRect(-w / 2 + 3, h + 2, w - 6, 8, 4);
-        ctx.fill();
-
-        // 3D Vibrant Green Wooden Plank Body
-        const plankGrad = ctx.createLinearGradient(0, 0, 0, h);
-        plankGrad.addColorStop(0, '#68d391');
-        plankGrad.addColorStop(0.2, '#48bb78');
-        plankGrad.addColorStop(0.8, '#2f855a');
-        plankGrad.addColorStop(1, '#1c4532');
-
-        ctx.fillStyle = plankGrad;
-        ctx.beginPath();
-        ctx.roundRect(-w / 2, 0, w, h, 6);
-        ctx.fill();
-        ctx.strokeStyle = '#1c4532';
-        ctx.lineWidth = 2.5;
-        ctx.stroke();
-
-        // Perfectly straight top landing highlight rim
-        ctx.strokeStyle = '#9ae6b4';
-        ctx.lineWidth = 2.5;
-        ctx.beginPath();
-        ctx.moveTo(-w / 2 + 4, 2);
-        ctx.lineTo(w / 2 - 4, 2);
-        ctx.stroke();
-
-        // Wood grain lines
-        ctx.strokeStyle = 'rgba(255, 255, 255, 0.25)';
-        ctx.lineWidth = 1.2;
-        ctx.beginPath();
-        ctx.moveTo(-w / 2 + 16, 7);
-        ctx.lineTo(w / 2 - 20, 7);
-        ctx.moveTo(-w / 2 + 28, 12);
-        ctx.lineTo(w / 2 - 12, 12);
-        ctx.stroke();
-
-        // Screws / rivets on plank ends
-        ctx.fillStyle = '#22543d';
-        ctx.beginPath();
-        ctx.arc(-w / 2 + 10, h / 2, 2.5, 0, Math.PI * 2);
-        ctx.arc(w / 2 - 10, h / 2, 2.5, 0, Math.PI * 2);
-        ctx.fill();
-
-        ctx.restore();
+        woodenPlank(ctx, pos.x - w / 2, pos.y, w, h, 1 + Math.abs(Math.round(plank.x * 7 + plank.y * 13)));
     }
 
     _drawMonster(ctx, screenWidth) {
@@ -920,53 +874,7 @@ export default class PogoCloudJumpGame extends BaseGame {
             ctx.restore();
         }
 
-        // 4. Polished Modern Arcade HUD
-        // Altitude Badge (Top-Left)
-        ctx.fillStyle = 'rgba(255, 255, 255, 0.9)';
-        ctx.beginPath();
-        ctx.roundRect(20, 20, 150, 44, 14);
-        ctx.fill();
-        ctx.strokeStyle = 'rgba(74, 117, 8, 0.35)';
-        ctx.lineWidth = 2;
-        ctx.stroke();
-
-        ctx.textBaseline = 'middle';
-        ctx.font = '900 19px Inter, system-ui, sans-serif';
-        ctx.fillStyle = '#2d4a04';
-        ctx.textAlign = 'center';
-        ctx.fillText(`${this.maxHeight.toFixed(1)} m`, 95, 42);
-
-        // High Score / Record Pill (Top-Right)
-        const bestText = `BEST ${this.bestHeight.toFixed(1)} m`;
-        ctx.fillStyle = 'rgba(255, 255, 255, 0.9)';
-        ctx.beginPath();
-        ctx.roundRect(width - 180, 20, 160, 44, 14);
-        ctx.fill();
-        ctx.strokeStyle = 'rgba(230, 140, 20, 0.4)';
-        ctx.lineWidth = 2;
-        ctx.stroke();
-
-        ctx.font = '800 15px Inter, system-ui, sans-serif';
-        ctx.fillStyle = '#d97706';
-        ctx.fillText(bestText, width - 100, 42);
-
-        // Spring Charge / Leg Extension Indicator (Bottom Center)
-        const isExtended = this.monster.legLength > this.parameters.legBentLength + 0.05;
-        const chargeBg = isExtended ? 'rgba(76, 175, 80, 0.92)' : 'rgba(255, 255, 255, 0.85)';
-        const chargeBorder = isExtended ? '#2e7d32' : '#cbd5e0';
-        const chargeText = isExtended ? 'PUSH ACTIVE (SPACE / CLICK)' : 'HOLD SPACE / CLICK ON PLANK TO BOOST';
-
-        ctx.fillStyle = chargeBg;
-        ctx.beginPath();
-        ctx.roundRect(width / 2 - 150, MODEL.logicalHeight - 52, 300, 34, 12);
-        ctx.fill();
-        ctx.strokeStyle = chargeBorder;
-        ctx.lineWidth = 1.8;
-        ctx.stroke();
-
-        ctx.font = '800 12px Inter, system-ui, sans-serif';
-        ctx.fillStyle = isExtended ? '#ffffff' : '#4a5568';
-        ctx.fillText(chargeText, width / 2, MODEL.logicalHeight - 35);
+        inPixels(ctx, () => stats(ctx, [['Height', `${this.maxHeight.toFixed(1)} m`], ['Best', `${this.bestHeight.toFixed(1)} m`]]));
 
         ctx.restore();
     }
@@ -975,10 +883,10 @@ export default class PogoCloudJumpGame extends BaseGame {
         if (typeof document === 'undefined') return;
         this.playOverlay = document.createElement('div');
         this.playOverlay.style.cssText = 'position:fixed;inset:0;z-index:8;display:grid;place-items:center;pointer-events:none;font-family:Inter,system-ui,sans-serif';
-        this.playOverlay.innerHTML = `<div style="min-width:380px;padding:24px 28px;text-align:center;border:3px solid #2f855a;border-radius:22px;background:rgba(252,255,245,.97);box-shadow:0 18px 45px rgba(28,69,50,.28);pointer-events:auto">
-            <div data-title style="font-size:32px;font-weight:950;color:#22543d"></div>
-            <div data-result style="margin:8px 0 16px;font-size:14px;font-weight:750;color:#2f855a;line-height:1.4"></div>
-            <button data-play type="button" style="width:100%;padding:12px;border:2px solid #22543d;border-radius:12px;background:linear-gradient(#48bb78,#2f855a);color:#ffffff;font-size:16px;font-weight:950;cursor:pointer;box-shadow:0 4px 12px rgba(47,133,90,.35)"></button>
+        this.playOverlay.innerHTML = `<div style="min-width:170px;padding:17px 20px;text-align:center;border:1px solid rgba(220,174,94,.45);border-radius:7px;background:linear-gradient(180deg,rgba(52,33,20,.94),rgba(31,18,10,.95));box-shadow:0 8px 24px rgba(0,0,0,.38);pointer-events:auto">
+            <div data-title style="font-size:24px;font-weight:600;color:#dcae5e"></div>
+            <div data-result style="margin:8px 0 16px;font-size:14px;font-weight:750;color:#dcae5e;line-height:1.4"></div>
+            <button data-play type="button" style="width:100%;padding:9px;border:1px solid #6d4517;border-radius:5px;background:linear-gradient(180deg,#e9c57c,#b9853a);color:#2c180c;font-size:15px;font-weight:600;cursor:pointer;box-shadow:0 2px 6px rgba(0,0,0,.35),inset 0 1px 0 rgba(255,245,210,.6)"></button>
         </div>`;
         (this.canvas.parentElement || document.body).appendChild(this.playOverlay);
         this.playTitle = this.playOverlay.querySelector('[data-title]');
@@ -1001,11 +909,11 @@ export default class PogoCloudJumpGame extends BaseGame {
         const visible = this.phase === 'ready' || this.phase === 'gameover';
         this.playOverlay.style.display = visible ? 'grid' : 'none';
         if (!visible) return;
-        this.playTitle.textContent = this.phase === 'gameover' ? 'GAME OVER' : 'POGO JUMP';
+        this.playTitle.textContent = this.phase === 'gameover' ? 'GAME OVER' : 'Pogo Jump';
         this.playResult.textContent = this.phase === 'gameover'
             ? `Height: ${this.maxHeight.toFixed(1)} m · Best: ${this.bestHeight.toFixed(1)} m`
-            : 'Aim with Mouse (or T/Z keys). Press Space or Left Click on planks to boost your spring!';
-        this.playButton.textContent = this.phase === 'gameover' ? 'PLAY AGAIN' : 'START JUMPING';
+            : 'Lean with the mouse or T and Z. Space or a click on a plank pushes the spring.';
+        this.playButton.textContent = this.phase === 'gameover' ? 'PLAY AGAIN' : 'Start';
     }
 
     _syncCursorVisibility() {

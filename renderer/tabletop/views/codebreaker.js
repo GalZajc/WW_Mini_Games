@@ -1,0 +1,38 @@
+import * as THREE from 'three';
+import { TableView } from '../core/view.js';
+import * as kit from '../core/kit.js';
+
+const MORE = ['#f2ead8', '#2b2623', '#2aa7a0', '#d77fa6', '#8a5a34', '#9bb83a'];
+export default class CodeView extends TableView {
+    guess = [];
+    build(s) {
+        const n = s.pegs, R = s.guesses, two = s.players > 1, bw = this.bw = n + 0.55 + this.pinW(n), gap = 1.7; this.R = R; this.cx = k => two ? (k === this.seat ? -1 : 1) * (bw + gap + 0.6) / 2 : 0; this.stage.setup({ w: (two ? bw * 2 + gap + 2 : bw + 1.6) , d: R + 5.1, h: 0.4, pitch: 1.05 }); this.z0 = -0.55;
+        for (let k = 0; k < s.players; k++) { const x = this.cx(k), D = R + 1.35, b = this.add(kit.box(bw, 0.2, D, this.mat('field'), { radius: 0.01, scale: 10, grain: 'z' })); b.position.set(x, -0.1, this.z0); const f = this.add(kit.frame(bw + 0.03, D + 0.03, this.mat('frame'), { width: 0.5 })); f.position.set(x, 0, this.z0); const holes = [], rings = [], lines = [], pins = []; for (let r = 0; r <= R; r++) for (let i = 0; i < n; i++) { const p = this.hole(k, r, i); holes.push(kit.dot(p.x, p.z, 0.3, 0.004, 28)); rings.push(kit.ring(p.x, p.z, 0.3, 0.335, 0.005, 32)); } for (let r = 0; r < R; r++) { for (let i = 0; i < n; i++) { const p = this.pin(k, r, i, n); pins.push(kit.dot(p.x, p.z, 0.075, 0.004, 14)); } const z = this.hole(k, r, 0).z - 0.5; lines.push(kit.strip([x - bw / 2 + 0.1, z], [x + bw / 2 - 0.1, z], r === R - 1 ? 0.05 : 0.018, 0.003)); } const sx = this.hole(k, 0, n - 1).x + 0.6; lines.push(kit.strip([sx, this.hole(k, 0, 0).z + 0.45], [sx, this.hole(k, R - 1, 0).z - 0.45], 0.018, 0.003)); this.add(kit.flat([...holes, ...pins], this.mat('hole')), kit.flat(rings, this.mat('accent')), kit.flat(lines, this.mat('line'))); }
+        const W = s.colors * 0.95 + 0.5, tray = this.add(kit.box(W, 0.3, 1.2, this.mat('plinth'), { radius: 0.08 })); this.tray = { x: this.cx(this.session?.mode === 'hotseat' ? 0 : this.seat), z: R / 2 + 1.75 }; if (two && W > bw + 1) this.tray.x = Math.min(0, -(bw * 2 + gap) / 2 + W / 2); tray.position.set(this.tray.x, kit.FLOOR + 0.15, this.tray.z); this.add(kit.flat(Array.from({ length: s.colors }, (_, c) => { const p = this.cup(c, s.colors); return kit.dot(p.x, p.z, 0.36, 0, 30); }), this.mat('hole'))).position.y = kit.FLOOR + 0.305;
+        this.addCells([...Array.from({ length: s.colors }, (_, c) => ({ id: `c${c}`, ...this.cup(c, s.colors), y: kit.FLOOR + 0.5, w: 0.92, d: 1.1 })), ...Array.from({ length: s.players }, (_, k) => Array.from({ length: R * n }, (_, i) => ({ id: `h${k}:${Math.floor(i / n)}:${i % n}`, ...this.hole(k, Math.floor(i / n), i % n), y: 0.1 }))).flat()]);
+    }
+    pinW(n) { return Math.ceil(n / 2) * 0.27 + 0.45; }
+    hole(k, r, i) { return { x: this.cx(k) - this.bw / 2 + 0.75 + i, z: this.z0 + this.R / 2 + 0.1 - r - (r === this.R ? 0.12 : 0) }; }
+    pin(k, r, i, n) { const p = this.hole(k, r, n - 1), half = Math.ceil(n / 2); return { x: p.x + 0.84 + (i % half) * 0.27, z: p.z + (i < half ? -0.14 : 0.14) }; }
+    cup(c, n) { return { x: this.tray.x + (c - (n - 1) / 2) * 0.95, z: this.tray.z }; }
+    make(t) {
+        if (t === 'black' || t === 'white') return kit.ball(0.1, this.mat(t === 'black' ? 'stoneA' : 'stoneB'), 18); if (t === 'hood') return kit.box(this.bw - 0.35, 0.55, 0.92, this.mat('frame'), { radius: 0.12, segments: 4 });
+        const c = Number(t); let m; if (c < 6) m = this.mat(`p${c}`); else { const k = `peg${c}`; if (!this.theme.materials.has(k)) this.theme.materials.set(k, new THREE.MeshPhysicalMaterial({ color: MORE[c - 6], roughness: 0.3, clearcoat: 0.6, clearcoatRoughness: 0.2 })); m = this.theme.materials.get(k); } const g = new THREE.Group(); g.add(kit.turned('codepeg', [[0, 0], [0.24, 0], [0.24, 0.06], [0.34, 0.1, 1], [0.36, 0.22, 1], [0.27, 0.38, 1], [0, 0.45, 1]], m)); return g;
+    }
+    get who() { return this.session?.mode === 'hotseat' ? this.state?.turn ?? 0 : this.seat; }
+    layout(s) {
+        const out = [], n = s.pegs, me = this.session?.mode === 'hotseat' ? s.turn : this.seat; s.rows.forEach((rows, k) => { rows.forEach((row, r) => { row.guess.forEach((c, i) => out.push({ key: `g${k}:${r}:${i}`, type: String(c), ...this.hole(k, r, i) })); for (let i = 0; i < row.answer[0] + row.answer[1]; i++) out.push({ key: `a${k}:${r}:${i}`, type: i < row.answer[0] ? 'black' : 'white', ...this.pin(k, r, i, n), y: 0.07, delay: 0.3 + i * 0.08 }); }); const code = s.codes[k], h = this.hole(k, this.R, 0); if (s.winner !== null && code) code.forEach((c, i) => out.push({ key: `z${k}:${i}`, type: String(c), ...this.hole(k, this.R, i) })); else out.push({ key: `hood${k}`, type: 'hood', x: this.cx(k), z: h.z, y: 0.27 }); });
+        if (s.winner === null && s.turn === me) this.guess.forEach((c, i) => { if (c !== null && c !== undefined) out.push({ key: `g${me}:${s.rows[me].length}:${i}`, type: String(c), ...this.hole(me, s.rows[me].length, i) }); }); for (let c = 0; c < s.colors; c++) out.push({ key: `cup${c}`, type: String(c), ...this.cup(c, s.colors), y: kit.FLOOR + 0.31, pick: `c${c}` }); return out;
+    }
+    enter(object, pose, order) { if (this._quick) { this._pose(object, { ...pose, y: pose.y + 0.6 }); return this.stage.tween(0.16, t => { object.position.y = pose.y + 0.6 * (1 - t); }); } return super.enter(object, pose, order); }
+    leave(object) { object.removeFromParent(); return Promise.resolve(); }
+    transform(before, object, from, pose) { before.removeFromParent(); this._pose(object, pose); return Promise.resolve(); }
+    show(s, a, animate) { if (a?.guess && this.state && (this.session?.mode === 'hotseat' || this.state.turn === this.seat)) this.guess = []; return super.show(s, a, animate); }
+    slot(id) { const m = /^h(\d+):(\d+):(\d+)$/.exec(id || ''); return m && +m[1] === this.who && +m[2] === this.state.rows[this.who].length ? +m[3] : -1; }
+    canClick(id) { return typeof id === 'string' && (id[0] === 'c' || this.slot(id) >= 0); }
+    put(c) { if (!this.interactive) return; const s = this.state; if (c >= s.colors || (!s.repeat && this.guess.includes(c))) return; let i = this.at ?? Array.from({ length: s.pegs }, (_, k) => k).find(k => this.guess[k] === undefined || this.guess[k] === null); if (i === undefined) return; this.at = null; this.guess[i] = c; this.audio.playWood?.(0.3); this.relayout(); }
+    click(id) { if (!id || !this.canClick(id)) return; if (id[0] === 'c') { this.put(Number(id.slice(1))); return; } const i = this.slot(id); if (this.guess[i] !== null && this.guess[i] !== undefined) this.guess[i] = null; this.at = i; this.relayout(); }
+    moveMarks() { if (!this.interactive) return []; const s = this.state, r = s.rows[this.who].length; if (r >= this.R) return []; const next = this.at ?? Array.from({ length: s.pegs }, (_, k) => k).find(k => this.guess[k] === undefined || this.guess[k] === null); return next === undefined ? [] : [{ ...this.hole(this.who, r, next), kind: 'select', r: 0.33 }]; }
+    texts(s) { return s.players > 1 ? s.rows.map((_, k) => ({ text: this.session?.mode === 'hotseat' ? `Player ${k + 1}` : k === this.seat ? 'You' : this.session?.mode === 'solo' ? 'Computer' : `Player ${k + 1}`, x: this.cx(k), z: this.z0 - this.R / 2 - 1.75, y: kit.FLOOR + 0.02, size: 0.36 })) : []; }
+    buttons(s) { if (!this.interactive || s.winner !== null) return []; const full = Array.from({ length: s.pegs }, (_, i) => this.guess[i]).every(c => c !== null && c !== undefined); return [{ label: 'Check', key: 'Enter', primary: true, disabled: !full, run: () => this.play({ guess: this.guess.slice(0, s.pegs) }) }, ...(this.guess.some(c => c !== null && c !== undefined) ? [{ label: 'Clear', key: 'Backspace', run: () => { this.guess = []; this.at = null; this.relayout(); } }] : [])]; }
+}

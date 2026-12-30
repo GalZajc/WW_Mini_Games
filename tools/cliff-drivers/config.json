@@ -1,0 +1,12 @@
+{
+  "seed": 1,
+  "hours": 3.0, "settle": 3.0,
+  "envs": 4096, "cars": 8, "threads": 14,
+  "rollout": 32, "epochs": 3, "minibatch": 49152,
+  "lr": 0.0012, "lr_end": 0.0002, "kl": 0.008, "gamma": 0.996, "gae": 0.95, "clip": 0.2, "entropy": 0.01, "entropy_end": 0.002, "value": 0.5, "max_grad": 0.6,
+  "encoder": 96, "hidden": 256,
+  "snapshots": 48, "opponents": 3, "snapshot_every": 40,
+  "share_self": 0.45, "share_past": 0.35, "uneven": 0.0,
+  "save_minutes": 10, "log_seconds": 60, "timing": 0,
+  "push": 0.5, "living": 0.002, "draw": 0.5, "risk": 0.6, "bump": 0.1, "bump_end": 0.01, "calm": 0.002
+}

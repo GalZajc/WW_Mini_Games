@@ -564,3 +564,68 @@
     background: var(--accent-hover);
     border-color: var(--accent-hover);
 }
+
+/* ── Finish of the menus ──────────────────────────────────────────
+   Dark lacquer with a thin brass edge. The wide editors keep the neutral
+   palette of their game. */
+#pause-overlay {
+    background: radial-gradient(ellipse at center, rgba(20, 17, 14, .4), rgba(8, 7, 6, .72));
+    backdrop-filter: blur(5px) saturate(.85);
+}
+
+#pause-panel:not(.pause-panel-wide) {
+    --bg-0: rgba(0, 0, 0, .34); --bg-2: transparent; --bg-3: rgba(233, 196, 128, .08); --bg-4: rgba(233, 196, 128, .17);
+    --border: rgba(222, 184, 116, .2); --border-light: rgba(222, 184, 116, .45); --border-focus: #dcb56f;
+    --text: #f3ead9; --text-dim: #c3b69f; --text-muted: #9c8a6b;
+    --accent: #d2a75c; --accent-hover: #e6c07c; --accent-soft: rgba(210, 167, 92, .16); --danger: #e88470;
+    width: min(258px, calc(100vw - 16px));
+    background: linear-gradient(168deg, rgba(44, 37, 31, .97), rgba(23, 20, 18, .98) 62%);
+    border-color: rgba(222, 184, 116, .36);
+    border-radius: 7px;
+    box-shadow: 0 22px 70px rgba(0, 0, 0, .62), 0 2px 8px rgba(0, 0, 0, .5), inset 0 1px 0 rgba(255, 232, 190, .1);
+    animation: pause-rise 170ms cubic-bezier(.2, .8, .3, 1);
+}
+
+@keyframes pause-rise { from { opacity: 0; transform: translateY(7px) scale(.985); } }
+
+#pause-panel:not(.pause-panel-wide)::-webkit-scrollbar { width: 7px; }
+#pause-panel:not(.pause-panel-wide)::-webkit-scrollbar-thumb { background: rgba(222, 184, 116, .28); border-radius: 4px; }
+
+#pause-panel:not(.pause-panel-wide) .pause-header { position: relative; justify-content: center; padding: 11px 32px 9px; border-bottom: 0; }
+#pause-panel:not(.pause-panel-wide) .pause-header::after {
+    content: ''; position: absolute; left: 14px; right: 14px; bottom: 0; height: 1px;
+    background: linear-gradient(90deg, transparent, rgba(222, 184, 116, .55), transparent);
+}
+#pause-panel:not(.pause-panel-wide) .pause-title { font: 600 14px/1.2 "Palatino Linotype", Palatino, "Book Antiqua", Georgia, serif; letter-spacing: .03em; }
+#pause-panel:not(.pause-panel-wide) .pause-back-btn { position: absolute; left: 9px; top: 50%; display: grid; place-items: center; width: 22px; height: 22px; padding: 0; transform: translateY(-50%); }
+
+.pause-icon { width: 14px; height: 14px; display: block; margin: auto; fill: none; stroke: currentColor; stroke-width: 1.25; stroke-linecap: round; stroke-linejoin: round; }
+
+#pause-panel:not(.pause-panel-wide) .pause-menu-list { padding: 5px 6px 6px; }
+.pause-menu-list .pause-menu-item { position: relative; padding: 6px 10px; border-radius: 4px; font-size: 11.5px; outline: none; }
+.pause-menu-list .pause-menu-item .item-icon { color: var(--accent); }
+.pause-menu-list .pause-menu-item:hover, .pause-menu-list .pause-menu-item:focus-visible { background: linear-gradient(90deg, var(--bg-4), transparent); }
+.pause-menu-list .pause-menu-item:hover::before, .pause-menu-list .pause-menu-item:focus-visible::before { content: ''; position: absolute; left: 0; top: 5px; bottom: 5px; width: 2px; border-radius: 1px; background: var(--accent); }
+.pause-menu-list .pause-menu-item.danger { color: var(--text-dim); }
+.pause-menu-list .pause-menu-item.danger .item-icon { color: var(--danger); }
+.pause-menu-list .pause-separator { margin: 5px 10px; }
+
+.pause-volume { display: flex; align-items: center; gap: 8px; padding: 3px 10px; color: var(--text-dim); font-size: 10.5px; }
+.pause-volume span { width: 44px; }
+.pause-volume input { flex: 1; min-width: 0; height: 12px; appearance: none; background: transparent; cursor: pointer; }
+.pause-volume input::-webkit-slider-runnable-track { height: 2px; border-radius: 1px; background: var(--border-light); }
+.pause-volume input::-webkit-slider-thumb { appearance: none; width: 10px; height: 10px; margin-top: -4px; border-radius: 50%; background: var(--accent); box-shadow: 0 1px 3px rgba(0, 0, 0, .6); }
+.pause-volume output { width: 30px; text-align: right; font: 9.5px var(--font-mono); }
+
+#pause-panel:not(.pause-panel-wide) .settings-group-title { margin: 3px 0 5px; padding-bottom: 3px; border-bottom: 1px solid var(--border); color: var(--accent); font-size: 9px; letter-spacing: .13em; }
+#pause-panel:not(.pause-panel-wide) .setting-row { padding: 2.5px 0; }
+#pause-panel:not(.pause-panel-wide) .setting-select option { background: #241f1b; color: #f3ead9; }
+#pause-panel:not(.pause-panel-wide) .setting-toggle { background: rgba(255, 240, 210, .16); }
+#pause-panel:not(.pause-panel-wide) .setting-toggle.active { background: var(--accent); }
+#pause-panel:not(.pause-panel-wide) .pause-actions { padding: 7px 14px 9px; border-top: 0; }
+#pause-panel:not(.pause-panel-wide) .btn { height: 24px; border-radius: 4px; }
+#pause-panel:not(.pause-panel-wide) .btn-primary { background: linear-gradient(180deg, #e2bb74, #c1934a); border-color: #d9b06a; color: #25190a; font-weight: 600; }
+#pause-panel:not(.pause-panel-wide) .btn-primary:hover { background: linear-gradient(180deg, #edca89, #cfa157); }
+#pause-panel.pause-panel-settings:not(.pause-panel-wide) { width: min(var(--settings-preferred-width, 340px), calc(100vw - 16px)); }
+#pause-panel:not(.pause-panel-wide):has(.control-row) { width: min(330px, calc(100vw - 16px)); }
+.settings-group[hidden] { display: none; }

@@ -1,4 +1,5 @@
 import { BaseGame } from '../../core/BaseGame.js';
+import { Park } from '../../core/scenery3d.js';
 import { requireFiniteNumber, requirePositiveNumber } from '../../core/SettingsValidation.js';
 import { bindModeGallery, modeGalleryMarkup } from '../../components/ModeGallery.js';
 import * as THREE from '../../../node_modules/three/build/three.module.js';
@@ -94,15 +95,14 @@ export class RodBalance3DGame extends BaseGame {
 
     _setupThree() {
         this.renderer = new THREE.WebGLRenderer({ canvas: this.canvas, antialias: true });
-        this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+        this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.5));
         this.renderer.setSize(this.canvas.width, this.canvas.height, false);
         this.renderer.shadowMap.enabled = true;
         this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
         this.renderer.outputColorSpace = THREE.SRGBColorSpace;
 
         this.scene = new THREE.Scene();
-        this.scene.background = new THREE.Color(0x76cff4);
-        this.scene.fog = new THREE.Fog(0x76cff4, 18, 42);
+        this.park = new Park(this.scene, { sun: [-4, 10, 6], shadow: 8 });
 
         this.camera = new THREE.PerspectiveCamera(
             48,
@@ -119,33 +119,12 @@ export class RodBalance3DGame extends BaseGame {
         this.cameraPitch = Math.asin(cameraOffset.y / this.cameraDistance);
         this.camera.lookAt(this.cameraTarget);
 
-        this.scene.add(new THREE.HemisphereLight(0xe9f8ff, 0x4f8b3d, 1.42));
-        const keyLight = new THREE.DirectionalLight(0xffedcf, 2.35);
-        keyLight.position.set(-4, 10, 6);
-        keyLight.castShadow = true;
-        keyLight.shadow.mapSize.set(2048, 2048);
-        keyLight.shadow.camera.left = -8;
-        keyLight.shadow.camera.right = 8;
-        keyLight.shadow.camera.top = 8;
-        keyLight.shadow.camera.bottom = -8;
-        keyLight.shadow.camera.near = 1;
-        keyLight.shadow.camera.far = 24;
-        this.scene.add(keyLight);
-
-        const floor = new THREE.Mesh(
-            new THREE.CircleGeometry(13, 96),
-            new THREE.MeshStandardMaterial({ color: 0x4fbe42, roughness: 0.94, metalness: 0.01 }),
-        );
-        floor.rotation.x = -Math.PI / 2;
-        floor.receiveShadow = true;
-        this.scene.add(floor);
-
         this._createTarget();
 
         const handMaterial = new THREE.MeshStandardMaterial({
-            color: 0xe2a273,
-            roughness: 0.72,
-            metalness: 0.01,
+            color: 0x9a5a2c,
+            roughness: 0.45,
+            metalness: 0.02,
         });
         this.handMesh = new THREE.Mesh(
             new THREE.BoxGeometry(
@@ -164,7 +143,7 @@ export class RodBalance3DGame extends BaseGame {
 
         this.handEdge = new THREE.LineSegments(
             new THREE.EdgesGeometry(this.handMesh.geometry),
-            new THREE.LineBasicMaterial({ color: 0x6c3c29, transparent: true, opacity: 0.72 }),
+            new THREE.LineBasicMaterial({ color: 0xe6b45f, transparent: true, opacity: 0.8 }),
         );
         this.handMesh.add(this.handEdge);
 
@@ -175,15 +154,15 @@ export class RodBalance3DGame extends BaseGame {
                 this.parameters.rodLength,
                 24,
             ),
-            new THREE.MeshStandardMaterial({ color: 0xeee7d4, roughness: 0.42, metalness: 0.08 }),
+            new THREE.MeshStandardMaterial({ color: 0xd8a566, roughness: 0.42, metalness: 0.08 }),
         );
         this.rodMesh.castShadow = true;
         this.rodMesh.receiveShadow = true;
         this.scene.add(this.rodMesh);
 
         const markerGeometry = new THREE.SphereGeometry(this.parameters.rodRadius * 1.55, 18, 12);
-        this.bottomMarker = new THREE.Mesh(markerGeometry, new THREE.MeshStandardMaterial({ color: 0xffc857 }));
-        this.topMarker = new THREE.Mesh(markerGeometry.clone(), new THREE.MeshStandardMaterial({ color: 0x64d8ff }));
+        this.bottomMarker = new THREE.Mesh(markerGeometry, new THREE.MeshStandardMaterial({ color: 0xc8922f, metalness: 0.75, roughness: 0.3 }));
+        this.topMarker = new THREE.Mesh(markerGeometry.clone(), new THREE.MeshStandardMaterial({ color: 0xa8231b, roughness: 0.3 }));
         this.bottomMarker.castShadow = true;
         this.topMarker.castShadow = true;
         this.scene.add(this.bottomMarker, this.topMarker);
@@ -203,7 +182,7 @@ export class RodBalance3DGame extends BaseGame {
     }
 
     _createTarget() {
-        const colors = [0xf5d15f, 0x315fb5, 0xe8ecef, 0xb94252, 0xe8ecef, 0x294f91];
+        const colors = [0xe0b050, 0x2d4f78, 0xefe2c4, 0x9c3226, 0xefe2c4, 0x24405f];
         const points = WORLD.targetPoints;
         const binWidth = WORLD.targetRadius / points.length;
 
@@ -215,7 +194,7 @@ export class RodBalance3DGame extends BaseGame {
                     color: colors[index % colors.length],
                     roughness: 0.88,
                     transparent: true,
-                    opacity: 0.78,
+                    opacity: 0.94,
                     side: THREE.DoubleSide,
                 }),
             );
@@ -229,7 +208,7 @@ export class RodBalance3DGame extends BaseGame {
             const radius = binWidth * index;
             const boundary = new THREE.Mesh(
                 new THREE.RingGeometry(radius - 0.012, radius + 0.012, 96),
-                new THREE.MeshBasicMaterial({ color: 0x101724, side: THREE.DoubleSide }),
+                new THREE.MeshBasicMaterial({ color: 0x3a2412, side: THREE.DoubleSide }),
             );
             boundary.rotation.x = -Math.PI / 2;
             boundary.position.y = 0.019;
@@ -250,13 +229,13 @@ export class RodBalance3DGame extends BaseGame {
         canvas.width = 128;
         canvas.height = 64;
         const context = canvas.getContext('2d');
-        context.font = '900 42px Inter, sans-serif';
+        context.font = '600 44px "Palatino Linotype", Palatino, Georgia, serif';
         context.textAlign = 'center';
         context.textBaseline = 'middle';
-        context.lineWidth = 9;
-        context.strokeStyle = 'rgba(8, 13, 24, 0.92)';
+        context.lineWidth = 6;
+        context.strokeStyle = 'rgba(44, 24, 12, 0.85)';
         context.strokeText(String(points), 64, 34);
-        context.fillStyle = '#ffffff';
+        context.fillStyle = '#fff3d4';
         context.fillText(String(points), 64, 34);
 
         const texture = new THREE.CanvasTexture(canvas);
@@ -650,28 +629,28 @@ export class RodBalance3DGame extends BaseGame {
         this.hud = document.createElement('div');
         this.hud.style.cssText = `
             position:fixed; inset:0; z-index:760; pointer-events:none;
-            font-family:Inter,system-ui,sans-serif; color:#26362c;
+            font-family:Inter,system-ui,sans-serif; color:#f0dfbd;
         `;
         this.hud.innerHTML = `
-            <div style="position:absolute; top:14px; right:14px; min-width:292px; padding:12px 15px; border:2px solid #5d6b62; border-radius:16px; background:rgba(239,243,240,.93); box-shadow:0 12px 30px rgba(38,82,50,.20); text-align:right;">
-                <div style="font-size:11px; letter-spacing:.12em; text-transform:uppercase; color:#2e8a3a;">Integrated score</div>
-                <div data-score style="font-size:38px; font-weight:900; line-height:1.08;">0.00</div>
-                <div data-rate style="margin-top:4px; font-size:13px; color:#536258;">10 pts/s</div>
-                <div data-contact style="margin-top:5px; font-size:12px; color:#257c35;">Sticking</div>
-                <div data-best style="margin-top:3px; font-size:12px; color:#66756b;">Record: 0.00</div>
+            <div style="position:absolute; top:14px; right:14px; min-width:170px; padding:9px 11px; border:1px solid rgba(220,174,94,.45); border-radius:7px; background:linear-gradient(180deg,rgba(52,33,20,.94),rgba(31,18,10,.95)); box-shadow:0 8px 24px rgba(0,0,0,.38); text-align:right;">
+                <div style="font-size:11px; letter-spacing:.01em;  color:#dcae5e;">Integrated score</div>
+                <div data-score style="font-size:27px; font-weight:600; line-height:1.08;">0.00</div>
+                <div data-rate style="margin-top:4px; font-size:13px; color:rgba(240,223,189,.72);">10 pts/s</div>
+                <div data-contact style="margin-top:5px; font-size:12px; color:#dcae5e;">Sticking</div>
+                <div data-best style="margin-top:3px; font-size:12px; color:rgba(240,223,189,.72);">Record: 0.00</div>
             </div>
             <div data-ready style="display:grid; position:absolute; inset:0; place-items:center; pointer-events:none;">
-                <div style="padding:14px 20px; border-radius:16px; background:rgba(239,243,240,.94); border:2px solid #5d6b62; box-shadow:0 18px 50px rgba(38,82,50,.22); text-align:center;">
-                    <div style="font-size:12px; text-transform:uppercase; letter-spacing:.15em; color:#2e8a3a;">Ready</div>
-                    <div style="margin-top:5px; font-size:20px; font-weight:850;">Left click to start</div>
+                <div style="padding:10px 14px; border-radius:7px; background:linear-gradient(180deg,rgba(52,33,20,.94),rgba(31,18,10,.95)); border:1px solid rgba(220,174,94,.45); box-shadow:0 8px 24px rgba(0,0,0,.38); text-align:center;">
+                    <div style="font-size:12px;  letter-spacing:.01em; color:#dcae5e;">Ready</div>
+                    <div style="margin-top:5px; font-size:17px; font-weight:600;">Left click to start</div>
                 </div>
             </div>
-            <div data-dead style="display:none; position:absolute; inset:0; place-items:center; pointer-events:auto; background:rgba(59,92,67,.30);">
-                <div style="width:min(390px,calc(100vw - 32px)); padding:21px; border-radius:20px; background:#eff3f0; border:2px solid #5d6b62; box-shadow:0 24px 70px rgba(38,82,50,.28); text-align:center;">
-                    <div style="font-size:12px; text-transform:uppercase; letter-spacing:.14em; color:#c14d39;">Game over</div>
-                    <div data-final style="margin-top:8px; font-size:35px; font-weight:900;">0.00 points</div>
-                    <div data-reason style="margin-top:7px; color:#59685e; font-size:14px;"></div>
-                    <button data-restart type="button" style="margin-top:15px; width:100%; padding:10px 12px; border:2px solid #277632; border-radius:12px; background:#50c747; color:#153318; font-size:13px; font-weight:800; cursor:pointer;">Restart</button>
+            <div data-dead style="display:none; position:absolute; inset:0; place-items:center; pointer-events:auto; background:rgba(14,6,2,.42);">
+                <div style="width:min(390px,calc(100vw - 32px)); padding:15px; border-radius:7px; background:linear-gradient(180deg,rgba(52,33,20,.94),rgba(31,18,10,.95)); border:1px solid rgba(220,174,94,.45); box-shadow:0 8px 24px rgba(0,0,0,.38); text-align:center;">
+                    <div style="font-size:12px;  letter-spacing:.01em; color:#ff9a7a;">Game over</div>
+                    <div data-final style="margin-top:8px; font-size:26px; font-weight:600;">0.00 points</div>
+                    <div data-reason style="margin-top:7px; color:rgba(240,223,189,.72); font-size:14px;"></div>
+                    <button data-restart type="button" style="margin-top:15px; width:100%; padding:7px 9px; border:1px solid #6d4517; border-radius:5px; background:linear-gradient(180deg,#e9c57c,#b9853a); color:#2c180c; font-size:13px; font-weight:600; cursor:pointer;">Restart</button>
                 </div>
             </div>
         `;
@@ -695,7 +674,7 @@ export class RodBalance3DGame extends BaseGame {
         this.rateElement.textContent = `${this.currentRate} pts/s · bottom ${this.bottomPoints}, top ${this.topPoints}`;
         const sliding = this.contactState === 'sliding';
         this.contactElement.textContent = sliding ? 'Sliding — move under the rod' : 'Sticking';
-        this.contactElement.style.color = sliding ? '#b45c18' : '#257c35';
+        this.contactElement.style.color = sliding ? '#ff9a7a' : '#dcae5e';
         this.bestElement.textContent = `Record for these settings: ${this.bestScore.toFixed(2)}`;
         this.readyElement.style.display = this.phase === 'ready' ? 'grid' : 'none';
         this.deadElement.style.display = this.phase === 'dead' ? 'grid' : 'none';
@@ -918,7 +897,7 @@ export default class RodBalanceGame extends BaseGame {
             }
             if (message) {
                 message.textContent = error.message;
-                message.style.cssText = 'margin:10px 0;color:#b3261e;font-weight:800;font-size:12px;';
+                message.style.cssText = 'margin:10px 0;color:#ff9a7a;font-weight:600;font-size:12px;';
             }
             return false;
         }

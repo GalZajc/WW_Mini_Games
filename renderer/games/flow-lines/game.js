@@ -1,3 +1,4 @@
+import { desk, title } from '../../core/backdrop2d.js';
 import { BaseGame } from '../../core/BaseGame.js';
 import { requireInteger } from '../../core/SettingsValidation.js';
 import {
@@ -656,59 +657,42 @@ export default class FlowLinesGame extends BaseGame {
         };
     }
 
-    _drawBackground(ctx) {
-        const gradient = ctx.createLinearGradient(0, 0, this.w, this.h);
-        gradient.addColorStop(0, '#111a2a');
-        gradient.addColorStop(1, '#1c2940');
-        ctx.fillStyle = gradient;
-        ctx.fillRect(0, 0, this.w, this.h);
-        ctx.strokeStyle = 'rgba(184, 210, 255, 0.035)';
-        ctx.lineWidth = 1;
-        const gap = 34;
-        for (let x = 0; x < this.w; x += gap) {
-            ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, this.h); ctx.stroke();
-        }
-        for (let y = 0; y < this.h; y += gap) {
-            ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(this.w, y); ctx.stroke();
-        }
-    }
+    _drawBackground(ctx) { desk(ctx, this.w, this.h); }
 
     _drawHeader(ctx) {
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
-        ctx.fillStyle = '#f1f6ff';
-        ctx.font = '700 23px Inter, system-ui, sans-serif';
-        ctx.fillText('FLOW FREE', this.w / 2, 30);
+        title(ctx, 'Flow Free', this.w / 2, 30, 24);
 
-        ctx.fillStyle = 'rgba(218, 229, 249, .76)';
+        ctx.fillStyle = 'rgba(244,228,196,.72)';
         ctx.font = '500 12px Inter, system-ui, sans-serif';
         ctx.fillText(`${this.rows} × ${this.columns} cells  ·  ${this.colorCount} colors  ·  unique solution`, this.w / 2, 55);
 
         ctx.textAlign = 'left';
-        ctx.fillStyle = '#a9bad7';
+        ctx.fillStyle = '#ecd9b2';
         ctx.font = '600 12px Inter, system-ui, sans-serif';
         if (this.moveMode === 'timed') {
             const elapsed = this.timedRunFinalElapsedMs ?? (this.timedRunElapsedMs + this._currentTimedPuzzleElapsed());
-            ctx.fillText(`TIME  ${formatElapsed(elapsed)}`, 22, 82);
-            ctx.fillStyle = '#8293b2';
+            ctx.fillText(`Time  ${formatElapsed(elapsed)}`, 22, 82);
+            ctx.fillStyle = 'rgba(244,228,196,.6)';
             ctx.font = '500 11px Inter, system-ui, sans-serif';
-            ctx.fillText(`PUZZLES  ${this.timedSolvedCount} / ${this.timedPuzzleCount}`, 22, 99);
+            ctx.fillText(`Puzzles  ${this.timedSolvedCount} / ${this.timedPuzzleCount}`, 22, 99);
             ctx.textAlign = 'right';
-            ctx.fillStyle = '#8e9ebc';
+            ctx.fillStyle = 'rgba(244,228,196,.6)';
             ctx.font = '500 11px Inter, system-ui, sans-serif';
-            ctx.fillText(`BEST  ${this.bestTimedElapsedMs === null ? '—' : formatElapsed(this.bestTimedElapsedMs)}`, this.w - 22, 100);
+            ctx.fillText(`Best  ${this.bestTimedElapsedMs === null ? '—' : formatElapsed(this.bestTimedElapsedMs)}`, this.w - 22, 100);
         } else {
-            ctx.fillText(`OPTIMAL STREAK  ${this.streak}`, 22, 82);
-            ctx.fillStyle = '#8293b2';
+            ctx.fillText(`Optimal streak  ${this.streak}`, 22, 82);
+            ctx.fillStyle = 'rgba(244,228,196,.6)';
             ctx.font = '500 11px Inter, system-ui, sans-serif';
-            ctx.fillText(`BEST  ${this.bestStreak}`, 22, 99);
+            ctx.fillText(`Best  ${this.bestStreak}`, 22, 99);
 
             ctx.textAlign = 'right';
-            ctx.fillStyle = '#edf3ff';
+            ctx.fillStyle = '#f4e4c4';
             ctx.font = '600 13px Inter, system-ui, sans-serif';
             const moveLabel = this.moveMode === 'edges' ? 'edges' : 'moves';
             ctx.fillText(`${moveLabel}  ${this.moveCount} / ${this.minimumMoves}`, this.w - 22, 83);
-            ctx.fillStyle = '#8e9ebc';
+            ctx.fillStyle = 'rgba(244,228,196,.6)';
             ctx.font = '500 11px Inter, system-ui, sans-serif';
             ctx.fillText(this.moveMode === 'edges' ? 'optimal: cells − colors' : 'optimal: one stroke per color', this.w - 22, 100);
         }
@@ -716,20 +700,13 @@ export default class FlowLinesGame extends BaseGame {
 
     _drawBoard(ctx) {
         const { x, y, cell, width, height } = this.layout;
-        ctx.fillStyle = 'rgba(5, 10, 20, .46)';
-        ctx.fillRect(x - 8, y - 8, width + 16, height + 16);
-        ctx.strokeStyle = 'rgba(190, 211, 246, .28)';
-        ctx.lineWidth = 1;
-        ctx.strokeRect(x - 8, y - 8, width + 16, height + 16);
+        // Lacquered tray in a walnut frame with a brass edge.
+        ctx.save(); ctx.shadowColor = 'rgba(0,0,0,.6)'; ctx.shadowBlur = 24; ctx.shadowOffsetY = 9;
+        const frame = ctx.createLinearGradient(0, y - 18, 0, y + height + 18); frame.addColorStop(0, '#9a6034'); frame.addColorStop(0.5, '#6d3f1f'); frame.addColorStop(1, '#4a2811'); ctx.fillStyle = frame; ctx.beginPath(); ctx.roundRect(x - 18, y - 18, width + 36, height + 36, 9); ctx.fill(); ctx.restore();
+        ctx.fillStyle = '#211712'; ctx.strokeStyle = '#d3a050'; ctx.lineWidth = 1.6; ctx.beginPath(); ctx.roundRect(x - 6, y - 6, width + 12, height + 12, 4); ctx.fill(); ctx.stroke();
+        for (let row = 0; row < this.rows; row++) for (let column = 0; column < this.columns; column++) { ctx.fillStyle = (row + column) % 2 === 0 ? '#30231b' : '#291d16'; ctx.fillRect(x + column * cell, y + row * cell, cell, cell); }
 
-        for (let row = 0; row < this.rows; row++) {
-            for (let column = 0; column < this.columns; column++) {
-                ctx.fillStyle = (row + column) % 2 === 0 ? '#202c40' : '#1c2739';
-                ctx.fillRect(x + column * cell, y + row * cell, cell, cell);
-            }
-        }
-
-        ctx.strokeStyle = 'rgba(198, 216, 247, .16)';
+        ctx.strokeStyle = 'rgba(222,176,108,.2)';
         ctx.lineWidth = 1;
         for (let column = 0; column <= this.columns; column++) {
             const gridX = x + column * cell;
@@ -745,7 +722,8 @@ export default class FlowLinesGame extends BaseGame {
             ctx.lineWidth = Math.max(3, cell * 0.34);
             ctx.lineCap = 'round';
             ctx.lineJoin = 'round';
-            for (const edge of this.edgeSets[color]) {
+            for (const pass of [0, 1]) for (const edge of this.edgeSets[color]) {
+                ctx.strokeStyle = pass ? 'rgba(255,255,255,.2)' : this.colors[color]; ctx.lineWidth = pass ? Math.max(1, cell * 0.07) : Math.max(3, cell * 0.34);
                 const [first, second] = edgeCells(edge, this.totalCells);
                 const firstRow = Math.floor(first / this.columns);
                 const firstColumn = first % this.columns;
@@ -763,7 +741,7 @@ export default class FlowLinesGame extends BaseGame {
             if (color === undefined) {
                 const row = Math.floor(cellIndex / this.columns);
                 const column = cellIndex % this.columns;
-                ctx.fillStyle = 'rgba(211, 225, 250, .22)';
+                ctx.fillStyle = 'rgba(232,200,150,.24)';
                 ctx.beginPath();
                 ctx.arc(x + (column + 0.5) * cell, y + (row + 0.5) * cell, Math.max(1.5, cell * 0.035), 0, Math.PI * 2);
                 ctx.fill();
@@ -774,6 +752,7 @@ export default class FlowLinesGame extends BaseGame {
             const centerX = x + (column + 0.5) * cell;
             const centerY = y + (row + 0.5) * cell;
             const radius = cell * 0.31;
+            ctx.fillStyle = 'rgba(0,0,0,.4)'; ctx.beginPath(); ctx.arc(centerX, centerY + cell * 0.03, radius * 1.05, 0, Math.PI * 2); ctx.fill();
             ctx.fillStyle = this.colors[color];
             ctx.beginPath();
             ctx.arc(centerX, centerY, radius, 0, Math.PI * 2);
@@ -798,28 +777,28 @@ export default class FlowLinesGame extends BaseGame {
     _drawFooter(ctx) {
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
-        ctx.fillStyle = 'rgba(219, 230, 249, .75)';
+        ctx.fillStyle = 'rgba(244,228,196,.72)';
         ctx.font = '500 12px Inter, system-ui, sans-serif';
         const undoDescription = this.moveMode === 'edges'
             ? 'Z · undo last edge change'
             : 'Z · undo last stroke';
         if (this.phase === 'run-complete') {
-            ctx.fillStyle = '#9be7b0';
+            ctx.fillStyle = '#b4d777';
             ctx.font = '700 15px Inter, system-ui, sans-serif';
-            ctx.fillText(`RUN COMPLETE · ${formatElapsed(this.timedRunFinalElapsedMs)}`, this.w / 2, this.layout.y + this.layout.height + 27);
-            ctx.fillStyle = 'rgba(219, 230, 249, .75)';
+            ctx.fillText(`Run complete · ${formatElapsed(this.timedRunFinalElapsedMs)}`, this.w / 2, this.layout.y + this.layout.height + 27);
+            ctx.fillStyle = 'rgba(244,228,196,.72)';
             ctx.font = '500 11px Inter, system-ui, sans-serif';
             ctx.fillText('Enter or click for a new run  ·  Z undoes the last stroke', this.w / 2, this.layout.y + this.layout.height + 48);
         } else if (this.phase === 'solved') {
-            ctx.fillStyle = this.completedPuzzle?.optimal ? '#9be7b0' : '#f5d489';
+            ctx.fillStyle = this.completedPuzzle?.optimal ? '#b4d777' : '#dcae5e';
             ctx.font = '700 15px Inter, system-ui, sans-serif';
             const result = this.moveMode === 'timed'
-                ? `SOLVED · ${this.timedSolvedCount} / ${this.timedPuzzleCount} puzzles · ${formatElapsed(this.timedRunElapsedMs)}`
+                ? `Solved · ${this.timedSolvedCount} / ${this.timedPuzzleCount} puzzles · ${formatElapsed(this.timedRunElapsedMs)}`
                 : (this.completedPuzzle?.optimal
-                    ? `PERFECT · optimal!  Streak: ${this.streak}`
-                    : `SOLVED · ${this.moveCount} moves; minimum ${this.minimumMoves}`);
+                    ? `Perfect!  Streak: ${this.streak}`
+                    : `Solved · ${this.moveCount} moves; minimum ${this.minimumMoves}`);
             ctx.fillText(result, this.w / 2, this.layout.y + this.layout.height + 27);
-            ctx.fillStyle = 'rgba(219, 230, 249, .75)';
+            ctx.fillStyle = 'rgba(244,228,196,.72)';
             ctx.font = '500 11px Inter, system-ui, sans-serif';
             const undo = this.moveMode === 'edges' ? 'Z undoes the last edge' : 'Z undoes the last stroke';
             ctx.fillText(`Enter or click for the next puzzle  ·  ${undo}`, this.w / 2, this.layout.y + this.layout.height + 48);
@@ -831,10 +810,10 @@ export default class FlowLinesGame extends BaseGame {
     _drawError(ctx) {
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
-        ctx.fillStyle = '#f1f6ff';
+        ctx.fillStyle = '#f4e4c4';
         ctx.font = '700 24px Inter, system-ui, sans-serif';
         ctx.fillText('Unable to generate puzzle', this.w / 2, this.h * 0.4);
-        ctx.fillStyle = '#f2b9b9';
+        ctx.fillStyle = '#ff9a7a';
         ctx.font = '500 15px Inter, system-ui, sans-serif';
         const words = this.errorMessage.split(/\s+/);
         let line = '';
@@ -851,7 +830,7 @@ export default class FlowLinesGame extends BaseGame {
             }
         }
         if (line) ctx.fillText(line, this.w / 2, y);
-        ctx.fillStyle = '#aab9d3';
+        ctx.fillStyle = 'rgba(244,228,196,.6)';
         ctx.font = '500 12px Inter, system-ui, sans-serif';
         ctx.fillText('Press Esc to adjust the grid settings or color range.', this.w / 2, y + 38);
     }
@@ -859,20 +838,20 @@ export default class FlowLinesGame extends BaseGame {
     _drawGeneration(ctx) {
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
-        ctx.fillStyle = '#f1f6ff';
+        ctx.fillStyle = '#f4e4c4';
         ctx.font = '700 22px Inter, system-ui, sans-serif';
         ctx.fillText('Generating puzzle', this.w / 2, this.h / 2 - 48);
-        ctx.fillStyle = '#a9bad7';
+        ctx.fillStyle = '#ecd9b2';
         ctx.font = '500 13px Inter, system-ui, sans-serif';
         ctx.fillText(this.generationStage, this.w / 2, this.h / 2 - 14);
         const width = Math.min(320, this.w - 60);
         const x = (this.w - width) / 2;
         const y = this.h / 2 + 12;
-        ctx.fillStyle = '#26344b';
+        ctx.fillStyle = 'rgba(0,0,0,.4)';
         ctx.fillRect(x, y, width, 5);
-        ctx.fillStyle = '#5bdad3';
+        ctx.fillStyle = '#dcae5e';
         ctx.fillRect(x, y, width * Math.max(0.01, this.generationProgress), 5);
-        ctx.fillStyle = '#8293b2';
+        ctx.fillStyle = 'rgba(244,228,196,.6)';
         ctx.font = '500 11px Inter, system-ui, sans-serif';
         ctx.fillText(`${this.rows} × ${this.columns} · ${this.minimumColors}–${this.maximumColors} colors`, this.w / 2, y + 27);
     }

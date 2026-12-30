@@ -1,4 +1,5 @@
 import { BaseGame } from '../../core/BaseGame.js';
+import { INK, desk, paper, text, title } from '../../core/backdrop2d.js';
 import { requireFiniteNumber, requireInteger, requirePositiveNumber } from '../../core/SettingsValidation.js';
 
 export const CURVE_MEMORY_DEFAULTS = Object.freeze({
@@ -404,59 +405,14 @@ export default class CurveMemoryGame extends BaseGame {
 
     render() {
         const ctx = this.ctx;
-        const sky = ctx.createLinearGradient(0, 0, 0, this.h);
-        sky.addColorStop(0, '#64ccf5');
-        sky.addColorStop(1, '#d9f7ff');
-        ctx.fillStyle = sky;
-        ctx.fillRect(0, 0, this.w, this.h);
-        ctx.fillStyle = 'rgba(250,255,249,.88)';
-        ctx.strokeStyle = '#2d8340';
-        ctx.lineWidth = 3;
-        ctx.beginPath();
-        ctx.roundRect(this.w * 0.075, this.h * 0.13, this.w * 0.85, this.h * 0.73, 24);
-        ctx.fill();
-        ctx.stroke();
-
-        if (this.phase === 'showing' || this.phase === 'result') {
-            this._traceCurve(ctx, this.targetCurve, this.w, this.h, this.phase === 'result' ? '#d7483e' : '#173e72', 7);
-        }
-        if (this.phase === 'drawing') {
-            this._traceCurve(ctx, this.playerCurve, this.w, this.h, '#248d45', 6);
-        } else if (this.phase === 'result') {
-            this._traceCurve(ctx, this.smoothedPlayerCurve, this.w, this.h, '#248d45', 5, [10, 7]);
-        }
-
-        ctx.textAlign = 'center';
-        ctx.textBaseline = 'middle';
-        ctx.fillStyle = '#27453c';
-        if (this.phase === 'ready') {
-            ctx.font = '950 40px Inter,sans-serif';
-            ctx.fillText('CURVE MEMORY', this.w / 2, this.h * 0.43);
-            ctx.font = '750 15px Inter,sans-serif';
-            ctx.fillStyle = '#536f66';
-            ctx.fillText('Click or press Space to reveal a new curve', this.w / 2, this.h * 0.52);
-        } else if (this.phase === 'showing') {
-            ctx.font = '850 16px Inter,sans-serif';
-            ctx.fillText(`Remember the curve · ${(this.parameters.viewTime - this.phaseElapsed).toFixed(1)} s`, this.w / 2, this.h * 0.075);
-        } else if (this.phase === 'drawing') {
-            ctx.font = '850 16px Inter,sans-serif';
-            ctx.fillText('Draw one continuous stroke · release to compare · no time limit', this.w / 2, this.h * 0.075);
-        } else if (this.phase === 'result') {
-            ctx.font = '950 31px Inter,sans-serif';
-            ctx.fillStyle = '#267d39';
-            ctx.fillText(`${this.result.score.toFixed(1)} / 100`, this.w / 2, this.h * 0.075);
-            ctx.font = '750 12px Inter,sans-serif';
-            ctx.fillStyle = '#526e65';
-            ctx.fillText(
-                `shape ${Math.round((1 - this.result.pointError) * 100)}% · turns ${Math.round((1 - this.result.turningError) * 100)}% · click for another`,
-                this.w / 2,
-                this.h * 0.91,
-            );
-        }
-        ctx.textAlign = 'left';
-        ctx.font = '800 12px Inter,sans-serif';
-        ctx.fillStyle = '#416159';
-        ctx.fillText(`Best ${this.bestScore.toFixed(1)}`, 18, 24);
+        const { w, h } = this; desk(ctx, w, h); paper(ctx, w * 0.075, h * 0.13, w * 0.85, h * 0.73);
+        if (this.phase === 'showing' || this.phase === 'result') this._traceCurve(ctx, this.targetCurve, w, h, this.phase === 'result' ? INK.bad : INK.blue, 5);
+        if (this.phase === 'drawing') this._traceCurve(ctx, this.playerCurve, w, h, INK.good, 5); else if (this.phase === 'result') this._traceCurve(ctx, this.smoothedPlayerCurve, w, h, INK.good, 4, [10, 7]);
+        if (this.phase === 'ready') { title(ctx, 'Curve Memory', w / 2, h * 0.45, 36, INK.dark); text(ctx, 'Click or press Space to reveal a new curve.', w / 2, h * 0.52, 13.5, INK.soft); }
+        else if (this.phase === 'showing') title(ctx, `Remember the curve · ${(this.parameters.viewTime - this.phaseElapsed).toFixed(1)} s`, w / 2, h * 0.07, 17);
+        else if (this.phase === 'drawing') title(ctx, 'Draw it in one stroke and let go to compare', w / 2, h * 0.07, 17);
+        else if (this.phase === 'result') { title(ctx, `${this.result.score.toFixed(1)} / 100`, w / 2, h * 0.07, 28, INK.brass); text(ctx, `shape ${Math.round((1 - this.result.pointError) * 100)} % · turns ${Math.round((1 - this.result.turningError) * 100)} % · click for another`, w / 2, h * 0.925, 12.5); }
+        text(ctx, `Best ${this.bestScore.toFixed(1)}`, 16, 20, 12, INK.dim, 'left');
     }
 
     destroy() {}

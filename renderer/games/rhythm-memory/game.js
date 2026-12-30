@@ -1,4 +1,5 @@
 import { BaseGame } from '../../core/BaseGame.js';
+import { BUTTON, INK, desk, text, title } from '../../core/backdrop2d.js';
 import { requireFiniteNumber, requireOrderedRange } from '../../core/SettingsValidation.js';
 
 const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
@@ -85,10 +86,8 @@ export default class RhythmMemoryGame extends BaseGame {
         this.actionButton.type = 'button';
         this.actionButton.style.cssText = `
             position:fixed;left:50%;top:50%;z-index:760;transform:translate(-50%,-50%);
-            width:min(300px,calc(100vw - 48px));height:132px;border:4px solid #405148;
-            border-radius:24px;background:linear-gradient(#66dc58,#2ead3a);color:#17311b;
-            box-shadow:0 13px 0 #247c31,0 22px 40px rgba(30,81,46,.25);
-            font:950 30px Inter,system-ui,sans-serif;letter-spacing:.04em;cursor:pointer;
+            width:min(230px,calc(100vw - 48px));height:92px;${BUTTON};border-radius:12px;
+            box-shadow:0 7px 0 #6d4517,0 16px 30px rgba(0,0,0,.45),inset 0 1px 0 rgba(255,245,210,.6);font-size:21px;
         `;
         this._actionClick = () => { this._buttonPressQueued = true; };
         this.actionButton.addEventListener('click', this._actionClick);
@@ -102,17 +101,17 @@ export default class RhythmMemoryGame extends BaseGame {
         this.actionButton.style.cursor = playback ? 'default' : 'pointer';
         this.actionButton.style.opacity = playback ? '0.72' : '1';
         if (this.phase === 'ready') {
-            this.actionButton.textContent = 'LISTEN';
-            this.actionButton.style.background = 'linear-gradient(#66dc58,#2ead3a)';
+            this.actionButton.textContent = 'Listen';
+            this.actionButton.style.background = 'linear-gradient(#e9c57c,#b9853a)';
         } else if (playback) {
-            this.actionButton.textContent = 'LISTEN…';
-            this.actionButton.style.background = 'linear-gradient(#f6d76b,#e2a637)';
+            this.actionButton.textContent = 'Listen…';
+            this.actionButton.style.background = 'linear-gradient(#a98a5c,#7c5c34)';
         } else if (this.phase === 'input') {
-            this.actionButton.textContent = 'TAP';
-            this.actionButton.style.background = 'linear-gradient(#ff765f,#d9433b)';
+            this.actionButton.textContent = 'Tap';
+            this.actionButton.style.background = 'linear-gradient(#d9694c,#9c3322)';
         } else {
-            this.actionButton.textContent = 'LISTEN AGAIN';
-            this.actionButton.style.background = 'linear-gradient(#66dc58,#2ead3a)';
+            this.actionButton.textContent = 'Listen again';
+            this.actionButton.style.background = 'linear-gradient(#e9c57c,#b9853a)';
         }
     }
 
@@ -185,29 +184,11 @@ export default class RhythmMemoryGame extends BaseGame {
 
     render() {
         const ctx = this.ctx;
-        const sky = ctx.createLinearGradient(0, 0, 0, this.h);
-        sky.addColorStop(0, '#64c9f5');
-        sky.addColorStop(1, '#c8f1ff');
-        ctx.fillStyle = sky;
-        ctx.fillRect(0, 0, this.w, this.h);
+        desk(ctx, this.w, this.h);
         const centerX = this.w / 2;
-        ctx.textAlign = 'center';
-        ctx.textBaseline = 'middle';
-        ctx.fillStyle = '#254138';
-        ctx.font = '900 24px Inter,sans-serif';
-        ctx.fillText(`Round ${this.round}`, centerX, Math.max(54, this.h * 0.16));
-        if (this.phase === 'input') {
-            ctx.font = '700 14px Inter,sans-serif';
-            ctx.fillStyle = '#47685c';
-            ctx.fillText(`${this.playerClicks.length} / ${this.round}`, centerX, this.h * 0.69);
-        }
-        if (this.phase === 'gameover') {
-            ctx.fillStyle = '#b73532';
-            ctx.font = '900 18px Inter,sans-serif';
-            ctx.fillText(`Game over · ${this.round - 1} completed`, centerX, this.h * 0.75);
-            ctx.font = '13px Inter,sans-serif';
-            ctx.fillText(`Interval ${this.failedInterval} differed by ${Math.round(this.lastErrorMs)} ms`, centerX, this.h * 0.81);
-        }
+        title(ctx, `Round ${this.round}`, centerX, Math.max(54, this.h * 0.16), 26);
+        if (this.phase === 'input') text(ctx, `${this.playerClicks.length} / ${this.round}`, centerX, this.h * 0.69, 14);
+        if (this.phase === 'gameover') { title(ctx, `Game over · ${this.round - 1} completed`, centerX, this.h * 0.75, 19, INK.badLight); text(ctx, `Interval ${this.failedInterval} differed by ${Math.round(this.lastErrorMs)} ms`, centerX, this.h * 0.81); }
     }
 
     destroy() {

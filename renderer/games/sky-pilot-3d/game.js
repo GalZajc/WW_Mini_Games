@@ -59,18 +59,18 @@ export default class SkyPilot3DGame extends Flappy3DGame {
         });
 
         const plane = new THREE.Group();
-        const bodyMat = new THREE.MeshPhongMaterial({ color: 0xe8edf4, emissive: 0x10141a, shininess: 95 });
-        const accentMat = new THREE.MeshPhongMaterial({ color: 0xe63946, emissive: 0x240407, shininess: 60 });
+        const bodyMat = new THREE.MeshPhongMaterial({ color: 0xb06a33, emissive: 0x1a0c03, specular: 0xffd9a0, shininess: 70 });
+        const accentMat = new THREE.MeshPhongMaterial({ color: 0xb3281c, emissive: 0x240407, specular: 0xffc0a0, shininess: 70 });
         const darkMat = new THREE.MeshPhongMaterial({ color: 0x17243a, emissive: 0x020407, shininess: 110 });
         const propMat = new THREE.MeshPhongMaterial({ color: 0x252a34, shininess: 50 });
 
-        const fuselageGeo = new THREE.CapsuleGeometry(0.48, 2.5, 8, 12);
+        const fuselageGeo = new THREE.CapsuleGeometry(0.48, 2.5, 12, 28);
         fuselageGeo.rotateX(-Math.PI / 2);
         const fuselage = new THREE.Mesh(fuselageGeo, bodyMat);
         fuselage.castShadow = true;
         plane.add(fuselage);
 
-        const noseGeo = new THREE.ConeGeometry(0.48, 0.85, 14);
+        const noseGeo = new THREE.ConeGeometry(0.48, 0.85, 28);
         noseGeo.rotateX(-Math.PI / 2);
         const nose = new THREE.Mesh(noseGeo, accentMat);
         nose.position.z = -1.72;
@@ -78,7 +78,7 @@ export default class SkyPilot3DGame extends Flappy3DGame {
         plane.add(nose);
 
         const cockpit = new THREE.Mesh(
-            new THREE.SphereGeometry(0.43, 14, 9, 0, Math.PI * 2, 0, Math.PI / 2),
+            new THREE.SphereGeometry(0.43, 28, 16, 0, Math.PI * 2, 0, Math.PI / 2),
             darkMat,
         );
         cockpit.scale.set(0.75, 0.48, 1.25);

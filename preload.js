@@ -1,6 +1,12 @@
 const { contextBridge, ipcRenderer } = require('electron');
 
 contextBridge.exposeInMainWorld('api', {
+    // ── Title bar of the window (missing where the window has an ordinary one) ──
+    titleBar: process.argv.includes('--title-bar') ? {
+        show:     (header, focus) => ipcRenderer.send('title-bar', header, focus),
+        onAction: (cb)            => ipcRenderer.on('title-bar-action', (_ev, action) => cb(action)),
+    } : null,
+
     // ── File persistence ──
     scanGames:       ()                    => ipcRenderer.invoke('scan-games'),
     readSettings:    (gameId)              => ipcRenderer.invoke('read-settings', gameId),

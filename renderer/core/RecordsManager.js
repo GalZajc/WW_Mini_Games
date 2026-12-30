@@ -29,6 +29,24 @@ function canonicalize(value) {
 export function settingsKey(settings) {
     return JSON.stringify(canonicalize(settings || {}));
 }
+
+/** The newest `limit` records plus the older ones that hold a highest or lowest value for their settings. */
+export function trimRecords(records, limit) {
+    const extremes = new Map();
+    for (const record of records) {
+        const group = record.settingsKey || settingsKey(record.settings);
+        for (const [name, raw] of Object.entries(record.results || {})) {
+            const value = Number(raw); if (typeof raw === 'boolean' || raw === null || raw === '' || !Number.isFinite(value)) continue;
+            const id = `${group}|${name}`, known = extremes.get(id);
+            if (!known) { extremes.set(id, { low: record, lowValue: value, high: record, highValue: value }); continue; }
+            if (value < known.lowValue) { known.low = record; known.lowValue = value; }
+            if (value > known.highValue) { known.high = record; known.highValue = value; }
+        }
+    }
+    const kept = new Set([...extremes.values()].flatMap(e => [e.low, e.high]));
+    return records.filter((record, i) => i >= records.length - limit || kept.has(record));
+}
+
 export class RecordsManager {
 
     constructor() {
@@ -63,10 +81,9 @@ export class RecordsManager {
             results: cloneJson(results || {}),
         });
 
-        // Keep at most 500 records per game to avoid bloat
-        if (all[gameId].length > 500) {
-            all[gameId] = all[gameId].slice(-500);
-        }
+        // Keep at most 500 records per game to avoid bloat, but never drop the
+        // best result of any combination of settings.
+        if (all[gameId].length > 500) all[gameId] = trimRecords(all[gameId], 500);
 
         await window.api.writeRecords(all);
     }

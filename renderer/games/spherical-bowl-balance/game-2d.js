@@ -1,3 +1,5 @@
+import { message, stats } from '../../core/scenery2d.js';
+import { inPixels, meadow } from '../../core/backdrop2d.js';
 import { BaseGame } from '../../core/BaseGame.js';
 import {
     BOWL_NUMERICS,
@@ -222,8 +224,8 @@ export default class SphericalBowl2DModeGame extends BaseGame {
         const p = this.parameters;
         const centre = { x: this.bowl.position.x, y: this._bowlBaseHeight() + p.bowlRadius };
         const samples = 100;
-        ctx.strokeStyle = '#1f6685';
-        ctx.lineWidth = 10;
+        ctx.strokeStyle = '#5b3112';
+        ctx.lineWidth = 11;
         ctx.lineCap = 'round';
         ctx.beginPath();
         for (let index = 0; index <= samples; index++) {
@@ -236,8 +238,11 @@ export default class SphericalBowl2DModeGame extends BaseGame {
             else ctx.lineTo(screen.x, screen.y);
         }
         ctx.stroke();
-        ctx.strokeStyle = '#8edcf0';
-        ctx.lineWidth = 6;
+        ctx.strokeStyle = '#c58a4c';
+        ctx.lineWidth = 8;
+        ctx.stroke();
+        ctx.strokeStyle = 'rgba(255,222,168,.55)';
+        ctx.lineWidth = 2;
         ctx.stroke();
     }
 
@@ -336,10 +341,7 @@ export default class SphericalBowl2DModeGame extends BaseGame {
         ctx.setTransform(1, 0, 0, 1, 0, 0);
         ctx.clearRect(0, 0, this.w, this.h);
         ctx.setTransform(view.scale, 0, 0, view.scale, 0, 0);
-        const sky = ctx.createLinearGradient(0, 0, 0, LOGICAL_HEIGHT);
-        sky.addColorStop(0, '#68cef4'); sky.addColorStop(1, '#d9f7ff');
-        ctx.fillStyle = sky; ctx.fillRect(0, 0, view.width, LOGICAL_HEIGHT);
-        ctx.fillStyle = '#55c94a'; ctx.fillRect(0, view.groundY, view.width, LOGICAL_HEIGHT - view.groundY);
+        inPixels(ctx, (w, h) => meadow(ctx, w, h, { ground: view.groundY / LOGICAL_HEIGHT, t: performance.now() / 1000 }));
         ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 3; ctx.setLineDash([9, 8]);
         const left = this._worldToScreen({ x: -this.parameters.movementCircleRadius, y: 0 }, view);
         const right = this._worldToScreen({ x: this.parameters.movementCircleRadius, y: 0 }, view);
@@ -352,22 +354,11 @@ export default class SphericalBowl2DModeGame extends BaseGame {
         }
         this._drawBowl(ctx, view);
         this._drawBody(ctx, view);
-        ctx.textAlign = 'left'; ctx.textBaseline = 'top';
-        ctx.fillStyle = '#24483b'; ctx.font = '950 20px Inter,sans-serif';
-        ctx.fillText(`${this.bodyType === 'marble' ? 'ROLLING MARBLE' : 'SLIDING PUCK'} · ${this.variant.toUpperCase()} · 2D`, 18, 18);
-        ctx.font = '750 13px Inter,sans-serif'; ctx.fillStyle = '#4d6c61';
-        ctx.fillText(this.phase === 'ready' ? 'Click or press Space to begin' : `${this.surfaceState.contactMode} · move the bowl horizontally with the mouse`, 18, 48);
-        if (this.phase === 'gameover') {
-            const resultText = this.variant === 'target'
-                ? `${this.result.missDistance.toFixed(2)} m from target`
-                : `${this.result.distance.toFixed(2)} m from centre`;
-            ctx.fillStyle = 'rgba(248,255,247,.95)'; ctx.strokeStyle = '#2d803d'; ctx.lineWidth = 3;
-            ctx.beginPath(); ctx.roundRect(view.width / 2 - 220, 235, 440, 170, 18); ctx.fill(); ctx.stroke();
-            ctx.textAlign = 'center'; ctx.fillStyle = '#c94137'; ctx.font = '950 27px Inter,sans-serif';
-            ctx.fillText('RUN COMPLETE', view.width / 2, 263);
-            ctx.fillStyle = '#264239'; ctx.font = '950 35px Inter,sans-serif'; ctx.fillText(resultText, view.width / 2, 308);
-            ctx.fillStyle = '#536e65'; ctx.font = '750 13px Inter,sans-serif'; ctx.fillText('Click or press Space to try again', view.width / 2, 359);
-        }
+        inPixels(ctx, (w, h) => {
+            stats(ctx, [[this.bodyType === 'marble' ? 'Marble' : 'Puck', this.phase === 'ready' ? 'ready' : this.surfaceState.contactMode]]);
+            if (this.phase === 'ready') message(ctx, w, h, this.variant === 'target' ? 'Hit the target' : 'Bowl Balance', ['Move the bowl sideways with the mouse.', 'Click or press Space to begin.']);
+            else if (this.phase === 'gameover') message(ctx, w, h, this.variant === 'target' ? `${this.result.missDistance.toFixed(2)} m from the target` : `${this.result.distance.toFixed(2)} m from the centre`, ['Click or press Space to try again.']);
+        });
         ctx.setTransform(1, 0, 0, 1, 0, 0);
     }
 

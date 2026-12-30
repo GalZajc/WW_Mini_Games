@@ -22,6 +22,18 @@ function escapeHtml(value) {
         .replaceAll("'", '&#039;');
 }
 
+/** Thin line icons of the menu, drawn in a 16 x 16 square. */
+const ICONS = Object.freeze({
+    resume: '<path d="M5 3.2v9.6L12.6 8z"/>',
+    settings: '<path d="M2.5 4.5h6m3 0h2M2.5 11.5h2m3 0h6"/><circle cx="10" cy="4.5" r="1.6"/><circle cx="6" cy="11.5" r="1.6"/>',
+    layout: '<path d="M2.5 3h11v10h-11zM6.5 3v10M6.5 7.5h7"/>',
+    controls: '<rect x="1.8" y="4" width="12.4" height="8" rx="1.4"/><path d="M4.4 6.6h.1m2.3 0h.1m2.3 0h.1m2.3 0h.1M5.4 9.6h5.2"/>',
+    mode: '<path d="M2.8 2.8h4v4h-4zM9.2 2.8h4v4h-4zM2.8 9.2h4v4h-4zM9.2 9.2h4v4h-4z"/>',
+    exit: '<path d="M9.5 2.8h-6v10.4h6M7 8h6.6M11.2 5.4 13.8 8l-2.6 2.6"/>',
+    back: '<path d="M9.8 3.4 5.2 8l4.6 4.6"/>',
+});
+const icon = name => `<svg class="pause-icon" viewBox="0 0 16 16" aria-hidden="true">${ICONS[name]}</svg>`;
+
 export class PauseMenu {
 
     /**
@@ -154,41 +166,41 @@ export class PauseMenu {
         const hasLayout = this._hasLayout();
         this.panel.innerHTML = `
             <div class="pause-header">
-                <span class="pause-title">⏸ ${name}</span>
+                <span class="pause-title">${escapeHtml(name)}</span>
             </div>
             <div class="pause-menu-list">
                 <button class="pause-menu-item" data-action="resume">
-                    <span class="item-icon">▶</span>
+                    <span class="item-icon">${icon('resume')}</span>
                     <span class="item-label">Resume</span>
                 </button>
                 ${this._schema.length ? `
                 <button class="pause-menu-item" data-action="settings">
-                    <span class="item-icon">⚙</span>
+                    <span class="item-icon">${icon('settings')}</span>
                     <span class="item-label">Settings</span>
                 </button>` : ''}
                 ${hasLayout ? `
                 <button class="pause-menu-item" data-action="layout">
-                    <span class="item-icon">⌗</span>
+                    <span class="item-icon">${icon('layout')}</span>
                     <span class="item-label">Layout</span>
                 </button>` : ''}
                 ${this._controls.length ? `
                 <button class="pause-menu-item" data-action="controls">
-                    <span class="item-icon">⌨</span>
+                    <span class="item-icon">${icon('controls')}</span>
                     <span class="item-label">Controls</span>
                 </button>` : ''}
                 ${hasModes ? `
                 <button class="pause-menu-item" data-action="mode">
-                    <span class="item-icon">▦</span>
+                    <span class="item-icon">${icon('mode')}</span>
                     <span class="item-label">Game modes</span>
                 </button>` : ''}
                 <div class="pause-separator"></div>
-                ${['music', 'effects'].map(channel => `<label class="pause-volume" style="display:flex;align-items:center;gap:8px;font-size:12px;padding:5px 12px">
-                    <span style="width:56px">${channel === 'music' ? 'Music' : 'Effects'}</span>
-                    <input type="range" data-volume="${channel}" aria-label="${channel} volume" min="0" max="100" step="1" value="${Math.round((this.app.audio?.volumes?.[channel] ?? 1) * 100)}" style="flex:1;min-width:0">
-                    <output style="width:34px;text-align:right">${Math.round((this.app.audio?.volumes?.[channel] ?? 1) * 100)}%</output>
+                ${['music', 'effects'].map(channel => `<label class="pause-volume">
+                    <span>${channel === 'music' ? 'Music' : 'Effects'}</span>
+                    <input type="range" data-volume="${channel}" aria-label="${channel} volume" min="0" max="100" step="1" value="${Math.round((this.app.audio?.volumes?.[channel] ?? 1) * 100)}">
+                    <output>${Math.round((this.app.audio?.volumes?.[channel] ?? 1) * 100)}%</output>
                 </label>`).join('')}
                 <button class="pause-menu-item danger" data-action="exit">
-                    <span class="item-icon">✕</span>
+                    <span class="item-icon">${icon('exit')}</span>
                     <span class="item-label">Exit to Menu</span>
                 </button>
             </div>
@@ -308,9 +320,7 @@ export class PauseMenu {
         }
 
         let sections = '';
-        let visibleSettingCount = 0;
         for (const [groupName, settings] of Object.entries(groups)) {
-            visibleSettingCount += settings.length;
             let rows = '';
             if (groupName) {
                 rows += `<div class="settings-group-title">${groupName}</div>`;
@@ -328,13 +338,10 @@ export class PauseMenu {
             sections += `<section class="settings-group">${rows}</section>`;
         }
 
-        const preferredColumns = Math.max(1, Math.min(4, Math.ceil(visibleSettingCount / 11)));
-        const preferredWidth = preferredColumns === 1 ? 420 : preferredColumns * 350 + 24;
-        this.panel.style.setProperty('--settings-preferred-width', `${preferredWidth}px`);
 
         this.panel.innerHTML = `
             <div class="pause-header">
-                <button class="pause-back-btn" data-back>◀</button>
+                <button class="pause-back-btn" data-back aria-label="Back">${icon('back')}</button>
                 <span class="pause-title">Settings</span>
             </div>
             <div class="settings-section">
@@ -604,6 +611,12 @@ export class PauseMenu {
         this.panel.querySelectorAll('[data-setting-modes]').forEach(row => {
             row.hidden = !row.dataset.settingModes.split(',').includes(mode);
         });
+        // Groups of other modes disappear completely and do not widen the panel.
+        const groups = [...this.panel.querySelectorAll('.settings-group')];
+        for (const group of groups) group.hidden = !group.querySelector('.setting-row:not([hidden])');
+        const count = this.panel.querySelectorAll('.settings-groups .setting-row:not([hidden])').length;
+        const columns = Math.max(1, Math.min(4, Math.ceil(count / 11), groups.filter(group => !group.hidden).length));
+        this.panel.style.setProperty('--settings-preferred-width', `${columns === 1 ? 340 : columns * 300 + 24}px`);
         // Some settings have a genuine topology-dependent domain (for
         // example Möbius' finite precomputed grid). Refresh native spinner
         // stops when the mode changes rather than leaving stale bounds.
@@ -804,7 +817,7 @@ export class PauseMenu {
 
         this.panel.innerHTML = `
             <div class="pause-header">
-                <button class="pause-back-btn" data-back>◀</button>
+                <button class="pause-back-btn" data-back aria-label="Back">${icon('back')}</button>
                 <span class="pause-title">Controls</span>
             </div>
             <div class="settings-section">
@@ -876,7 +889,7 @@ export class PauseMenu {
 
         this.panel.innerHTML = `
             <div class="pause-header">
-                <button class="pause-back-btn" data-back>◀</button>
+                <button class="pause-back-btn" data-back aria-label="Back">${icon('back')}</button>
                 <span class="pause-title">Phone Calibration</span>
             </div>
             <div class="settings-section">

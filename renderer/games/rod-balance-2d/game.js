@@ -1,4 +1,6 @@
 import { BaseGame } from '../../core/BaseGame.js';
+import { INK, meadow } from '../../core/backdrop2d.js';
+import { SERIF } from '../../core/scenery2d.js';
 import { requireFiniteNumber, requirePositiveNumber } from '../../core/SettingsValidation.js';
 
 /* All physical and numerical-model parameters for the 2D game are here. */
@@ -425,15 +427,7 @@ export default class RodBalance2DGame extends BaseGame {
         const transform = this._screenTransform();
         const scale = transform.scale;
 
-        const background = ctx.createLinearGradient(0, 0, 0, this.h);
-        background.addColorStop(0, '#65caf5');
-        background.addColorStop(0.76, '#bdefff');
-        background.addColorStop(1, '#e8fbff');
-        ctx.fillStyle = background;
-        ctx.fillRect(0, 0, this.w, this.h);
-
-        ctx.fillStyle = '#4fbe42';
-        ctx.fillRect(0, this.h * 0.91, this.w, this.h * 0.09);
+        meadow(ctx, this.w, this.h, { ground: 0.86 });
 
         this._drawTarget(ctx, transform);
 
@@ -441,9 +435,9 @@ export default class RodBalance2DGame extends BaseGame {
         const handY = transform.y(this.handPosition.y);
         const handWidth = this.parameters.handLength * scale;
         const handThickness = Math.max(8, this.parameters.handThickness * scale);
-        ctx.fillStyle = '#e2a273';
-        ctx.strokeStyle = '#6c3c29';
-        ctx.lineWidth = Math.max(1.5, scale * 0.018);
+        const wood = ctx.createLinearGradient(0, handY, 0, handY + handThickness); wood.addColorStop(0, '#d9995a'); wood.addColorStop(0.3, '#a9642f'); wood.addColorStop(1, '#5a2f12'); ctx.fillStyle = wood;
+        ctx.strokeStyle = '#4a2810';
+        ctx.lineWidth = 1;
         ctx.beginPath();
         ctx.roundRect(handX - handWidth * 0.5, handY, handWidth, handThickness, 4);
         ctx.fill();
@@ -455,24 +449,8 @@ export default class RodBalance2DGame extends BaseGame {
         const topX = transform.x(top.x);
         const topY = transform.y(top.y);
         ctx.lineCap = 'round';
-        ctx.strokeStyle = '#eee7d4';
-        ctx.lineWidth = Math.max(4, this.parameters.rodRadius * 2 * scale);
-        ctx.shadowBlur = 9;
-        ctx.shadowColor = 'rgba(0,0,0,.35)';
-        ctx.beginPath();
-        ctx.moveTo(bottomX, bottomY);
-        ctx.lineTo(topX, topY);
-        ctx.stroke();
-        ctx.shadowBlur = 0;
-
-        ctx.fillStyle = '#ffc857';
-        ctx.beginPath();
-        ctx.arc(bottomX, bottomY, Math.max(5, this.parameters.rodRadius * 1.6 * scale), 0, Math.PI * 2);
-        ctx.fill();
-        ctx.fillStyle = '#64d8ff';
-        ctx.beginPath();
-        ctx.arc(topX, topY, Math.max(5, this.parameters.rodRadius * 1.6 * scale), 0, Math.PI * 2);
-        ctx.fill();
+        const width = Math.max(5, this.parameters.rodRadius * 2 * scale), len = Math.hypot(topX - bottomX, topY - bottomY), ball = Math.max(5, this.parameters.rodRadius * 1.6 * scale); ctx.save(); ctx.translate(bottomX, bottomY); ctx.rotate(Math.atan2(topY - bottomY, topX - bottomX)); const g = ctx.createLinearGradient(0, -width / 2, 0, width / 2); g.addColorStop(0, '#f1d3a0'); g.addColorStop(0.4, '#cf9550'); g.addColorStop(1, '#7c4a1d'); ctx.shadowBlur = 8; ctx.shadowColor = 'rgba(30,14,2,.4)'; ctx.fillStyle = g; ctx.beginPath(); ctx.roundRect(0, -width / 2, len, width, width / 2); ctx.fill(); ctx.shadowBlur = 0; ctx.fillStyle = '#c99a4a'; for (const u of [0.06, 0.5, 0.94]) ctx.fillRect(len * u - 2, -width / 2 - 0.5, 4, width + 1); ctx.restore();
+        for (const [x, y, light, dark] of [[bottomX, bottomY, '#ffe9ac', '#8a5a14'], [topX, topY, '#ff9c84', '#8c1610']]) { const q = ctx.createRadialGradient(x - ball * 0.35, y - ball * 0.4, 0, x, y, ball); q.addColorStop(0, light); q.addColorStop(1, dark); ctx.fillStyle = q; ctx.beginPath(); ctx.arc(x, y, ball, 0, Math.PI * 2); ctx.fill(); }
     }
 
     _drawTarget(ctx, transform) {
@@ -480,15 +458,15 @@ export default class RodBalance2DGame extends BaseGame {
         const binWidth = WORLD.targetHalfWidth / points.length;
         const bandHeight = Math.max(24, transform.scale * 0.26);
         const floorY = transform.y(0);
-        const colors = ['#f5d15f', '#315fb5', '#e8ecef', '#b94252', '#e8ecef', '#294f91'];
+        const colors = ['#e0b050', '#2d4f78', '#efe2c4', '#9c3226', '#efe2c4', '#24405f'];
 
         for (let index = points.length - 1; index >= 0; index--) {
             const halfWidth = binWidth * (index + 1) * transform.scale;
             ctx.fillStyle = colors[index];
             ctx.fillRect(this.w * 0.5 - halfWidth, floorY - bandHeight, halfWidth * 2, bandHeight);
         }
-        ctx.strokeStyle = '#101724';
-        ctx.lineWidth = 1.5;
+        ctx.strokeStyle = '#3a2412';
+        ctx.lineWidth = 1;
         for (let index = 1; index <= points.length; index++) {
             const offset = binWidth * index * transform.scale;
             for (const direction of [-1, 1]) {
@@ -498,11 +476,12 @@ export default class RodBalance2DGame extends BaseGame {
                 ctx.stroke();
             }
         }
-        ctx.fillStyle = '#101724';
-        ctx.font = `900 ${Math.max(10, bandHeight * 0.46)}px Inter, sans-serif`;
+        ctx.fillStyle = '#3a2412';
+        ctx.font = `600 ${Math.max(11, bandHeight * 0.52)}px ${SERIF}`;
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
         for (let index = 0; index < points.length; index++) {
+            ctx.fillStyle = [1, 3, 5].includes(index) ? '#f7ead0' : INK.dark;
             const center = index === 0 ? 0 : binWidth * (index + 0.5) * transform.scale;
             ctx.fillText(String(points[index]), this.w * 0.5 + center, floorY - bandHeight * 0.5);
         }
@@ -512,28 +491,28 @@ export default class RodBalance2DGame extends BaseGame {
         this.hud = document.createElement('div');
         this.hud.style.cssText = `
             position:fixed; inset:0; z-index:760; pointer-events:none;
-            font-family:Inter,system-ui,sans-serif; color:#26362c;
+            font-family:Inter,system-ui,sans-serif; color:#f0dfbd;
         `;
         this.hud.innerHTML = `
-            <div style="position:absolute;top:14px;right:14px;min-width:292px;padding:12px 15px;border:2px solid #5d6b62;border-radius:16px;background:rgba(239,243,240,.93);box-shadow:0 12px 30px rgba(38,82,50,.20);text-align:right;">
-                <div style="font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:#2e8a3a;">Integrated score</div>
-                <div data-score style="font-size:38px;font-weight:900;line-height:1.08;">0.00</div>
-                <div data-rate style="margin-top:4px;font-size:13px;color:#536258;">0 pts/s</div>
-                <div data-contact style="margin-top:5px;font-size:12px;color:#257c35;">Waiting</div>
-                <div data-best style="margin-top:3px;font-size:12px;color:#66756b;">Record: 0.00</div>
+            <div style="position:absolute;top:14px;right:14px;min-width:170px;padding:9px 11px;border:1px solid rgba(220,174,94,.45);border-radius:7px;background:linear-gradient(180deg,rgba(52,33,20,.94),rgba(31,18,10,.95));box-shadow:0 8px 24px rgba(0,0,0,.38);text-align:right;">
+                <div style="font-size:11px;letter-spacing:.01em;color:#dcae5e;">Integrated score</div>
+                <div data-score style="font-size:27px;font-weight:600;line-height:1.08;">0.00</div>
+                <div data-rate style="margin-top:4px;font-size:13px;color:rgba(240,223,189,.72);">0 pts/s</div>
+                <div data-contact style="margin-top:5px;font-size:12px;color:#dcae5e;">Waiting</div>
+                <div data-best style="margin-top:3px;font-size:12px;color:rgba(240,223,189,.72);">Record: 0.00</div>
             </div>
             <div data-ready style="display:grid;position:absolute;inset:0;place-items:center;pointer-events:none;">
-                <div style="padding:14px 20px;border-radius:16px;background:rgba(239,243,240,.94);border:2px solid #5d6b62;text-align:center;box-shadow:0 18px 50px rgba(38,82,50,.22);">
-                    <div style="font-size:12px;text-transform:uppercase;letter-spacing:.15em;color:#2e8a3a;">Ready · 2D</div>
-                    <div style="margin-top:5px;font-size:20px;font-weight:850;">Left click to start</div>
+                <div style="padding:10px 14px;border-radius:7px;background:linear-gradient(180deg,rgba(52,33,20,.94),rgba(31,18,10,.95));border:1px solid rgba(220,174,94,.45);text-align:center;box-shadow:0 8px 24px rgba(0,0,0,.38);">
+                    <div style="font-size:12px;letter-spacing:.01em;color:#dcae5e;">Ready · 2D</div>
+                    <div style="margin-top:5px;font-size:17px;font-weight:600;">Left click to start</div>
                 </div>
             </div>
-            <div data-dead style="display:none;position:absolute;inset:0;place-items:center;pointer-events:auto;background:rgba(59,92,67,.30);">
-                <div style="width:min(390px,calc(100vw - 32px));padding:21px;border-radius:20px;background:#eff3f0;border:2px solid #5d6b62;text-align:center;box-shadow:0 24px 70px rgba(38,82,50,.28);">
-                    <div style="font-size:12px;text-transform:uppercase;letter-spacing:.14em;color:#c14d39;">Game over</div>
-                    <div data-final style="margin-top:8px;font-size:35px;font-weight:900;">0.00 points</div>
-                    <div data-reason style="margin-top:7px;color:#59685e;font-size:14px;"></div>
-                    <button data-restart type="button" style="margin-top:15px;width:100%;padding:10px 12px;border:2px solid #277632;border-radius:12px;background:#50c747;color:#153318;font-size:13px;font-weight:800;cursor:pointer;">Restart</button>
+            <div data-dead style="display:none;position:absolute;inset:0;place-items:center;pointer-events:auto;background:rgba(14,6,2,.42);">
+                <div style="width:min(390px,calc(100vw - 32px));padding:15px;border-radius:7px;background:linear-gradient(180deg,rgba(52,33,20,.94),rgba(31,18,10,.95));border:1px solid rgba(220,174,94,.45);text-align:center;box-shadow:0 8px 24px rgba(0,0,0,.38);">
+                    <div style="font-size:12px;letter-spacing:.01em;color:#ff9a7a;">Game over</div>
+                    <div data-final style="margin-top:8px;font-size:26px;font-weight:600;">0.00 points</div>
+                    <div data-reason style="margin-top:7px;color:rgba(240,223,189,.72);font-size:14px;"></div>
+                    <button data-restart type="button" style="margin-top:15px;width:100%;padding:7px 9px;border:1px solid #6d4517;border-radius:5px;background:linear-gradient(180deg,#e9c57c,#b9853a);color:#2c180c;font-size:13px;font-weight:600;cursor:pointer;">Restart</button>
                 </div>
             </div>
         `;
@@ -557,11 +536,11 @@ export default class RodBalance2DGame extends BaseGame {
         this.rateElement.textContent = `${this.currentRate} pts/s · bottom ${this.bottomPoints}, top ${this.topPoints}`;
         if (this.phase === 'ready') {
             this.contactElement.textContent = 'Waiting';
-            this.contactElement.style.color = '#66756b';
+            this.contactElement.style.color = 'rgba(240,223,189,.72)';
         } else {
             const sliding = this.contactState === 'sliding';
             this.contactElement.textContent = sliding ? 'Sliding — move under the rod' : 'Sticking';
-            this.contactElement.style.color = sliding ? '#b45c18' : '#257c35';
+            this.contactElement.style.color = sliding ? '#ff9a7a' : '#dcae5e';
         }
         this.bestElement.textContent = `Record for these settings: ${this.bestScore.toFixed(2)}`;
         this.readyElement.style.display = this.phase === 'ready' ? 'grid' : 'none';

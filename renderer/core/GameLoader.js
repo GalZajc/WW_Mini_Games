@@ -8,8 +8,13 @@
 export const DEFAULT_GAME_ORDER = Object.freeze([
     'reromo-tetris',           // tetris
     'rubiks-cuboid',           // rubik
+    'tabletop',                // board, card, dice and billiard games
     'pogo-cloud-jump',         // pogo jump
     'flappy',                  // flappy
+    'bulkhead',                // cube through walls, 3D tunnel and 2D river
+    'colloid-climb',           // microscopic climb over colloid particles
+    'ice-run',                 // bobsled against the computed perfect run
+    'cliff-bumpers',           // bumper cars on a round rock
     'sky-pilot-3d',            // ski pilot 3D
     'dino-runner',             // dino runner
     'rod-balance',             // rod balance
@@ -22,16 +27,12 @@ export const DEFAULT_GAME_ORDER = Object.freeze([
     'reaction-time',           // reaction time
     'click-speed',             // click speed
     'cup-and-ball',            // cup and ball
-    'n-in-a-row',              // n in a row
     'flow-lines',              // connect the color pairs
-    'tic-tac-toe',             // tic tac toe
     'sudoku',                  // sudoku
     'spherical-bowl-balance',  // sperical bowl
     'lava-path-tilt',          // lava path tilt
     'tarzan-swing',            // tarzan swing
     'standing-swing-jump',     // swing jump
-    'card-lounge',             // card lounge
-    'classic-board',           // classic board games
 ]);
 
 /**

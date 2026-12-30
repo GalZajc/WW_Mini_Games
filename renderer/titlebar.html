@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>WW Mini Games</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="styles/main.css">
+    <style>
+        /* The title bar of the window: the header of the launcher or of a mode gallery, or just green during a game. */
+        body { background: #6dc7f0; }
+        header {
+            height: 32px; /* the same as TITLE_BAR_HEIGHT in main.js */
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            /* The buttons of the window stand to the right of the title bar area. */
+            padding: 0 calc(100vw - env(titlebar-area-width, 100vw) + 12px) 0 8px;
+            background: var(--header-greens);
+            -webkit-app-region: drag;
+        }
+        header.empty > * { display: none; }
+        button, label { -webkit-app-region: no-drag; }
+        .search-wrapper { flex: 0 1 420px; }
+        #search-input, .ww-mode-back { height: 22px; }
+        #count { margin-left: auto; flex: none; }
+        [hidden] { display: none !important; }
+    </style>
+</head>
+<body>
+    <header class="empty">
+        <button type="button" id="back" class="ww-mode-back" aria-label="Back to games" title="Back to games">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H5M12 19l-7-7 7-7"/></svg>
+        </button>
+        <label class="search-wrapper">
+            <svg class="search-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+            <input type="text" id="search-input" spellcheck="false" autocomplete="off">
+        </label>
+        <span id="context" class="ww-mode-context"></span>
+        <span id="count" class="dim"></span>
+    </header>
+    <script>
+        const [bar, back, search, context, count] = ['header', '#back', '#search-input', '#context', '#count'].map(s => document.querySelector(s));
+        let shown = null;
+        titleBar.onShow(header => {
+            bar.classList.toggle('empty', !header);
+            if (!header) { shown = null; return; }
+            back.hidden = !header.back;
+            search.placeholder = header.placeholder;
+            context.textContent = header.context;
+            count.textContent = header.count;
+            // What is being typed belongs to this field; only another header brings its own text.
+            if (header.id !== shown) search.value = header.value;
+            shown = header.id;
+        });
+        search.addEventListener('input', () => titleBar.act({ type: 'search', value: search.value }));
+        back.addEventListener('click', () => titleBar.act({ type: 'back' }));
+        window.addEventListener('keydown', event => {
+            if (back.hidden) return; // the cards of the launcher are chosen with the mouse
+            if (event.key === 'Escape') titleBar.act({ type: 'back' });
+            else if (event.key === 'ArrowDown' || (event.key === 'Tab' && !event.shiftKey && event.target === search)) titleBar.act({ type: 'cards' });
+            else return;
+            event.preventDefault();
+        });
+    </script>
+</body>
+</html>

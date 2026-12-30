@@ -154,9 +154,9 @@ try {
             replay: game.playButton?.textContent,
         };
     })()`);
-    if (dino.initial.phase !== 'ready' || dino.initial.button !== 'PLAY' || dino.initial.y !== 0
+    if (dino.initial.phase !== 'ready' || dino.initial.button !== 'Play' || dino.initial.y !== 0
         || dino.afterPlay.phase !== 'running' || dino.afterPlay.y !== 0 || !dino.jumped
-        || dino.phase !== 'gameover' || dino.replay !== 'PLAY AGAIN') {
+        || dino.phase !== 'gameover' || dino.replay !== 'Play again') {
         throw new Error(`Dino smoke failed: ${JSON.stringify(dino)}`);
     }
     await client.evaluate(`window.app.exitGame()`);

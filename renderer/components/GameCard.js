@@ -1,6 +1,7 @@
 /** GameCard — Creates a vivid, game-specific launcher card. */
 
 const LAUNCHER_THUMBNAILS = Object.freeze({
+    'tabletop': 'tabletop.webp',
     'cup-shuffle': 'cup-shuffle-generated.png',
     'curve-memory': 'curve-memory-generated.png',
     'dino-runner': 'dino-runner-generated.png',
@@ -13,6 +14,10 @@ const LAUNCHER_THUMBNAILS = Object.freeze({
     'click-speed': 'click-speed.jpg',
     'cup-and-ball': 'cup-and-ball.jpg',
     'flappy': 'flappy.jpg',
+    'bulkhead': 'bulkhead.webp',
+    'colloid-climb': 'colloid-climb.webp',
+    'ice-run': 'ice-run.webp',
+    'cliff-bumpers': 'cliff-bumpers.webp',
     'go-cube': 'go-cube.jpg',
     'lava-path-tilt': 'lava-path-tilt.jpg',
     'ludo': 'ludo.png',
@@ -24,7 +29,7 @@ const LAUNCHER_THUMBNAILS = Object.freeze({
     'rubiks-cuboid': 'rubiks-cuboid.jpg',
     'sky-pilot-3d': 'sky-pilot-3d.jpg',
     'sudoku': 'sudoku.jpg',
-    'tarzan-swing': 'tarzan-swing.png',
+    'tarzan-swing': 'vine-swing.webp',
     'tic-tac-toe': 'tic-tac-toe.jpg',
     'classic-board': 'classic-board-generated-v2.png',
     'card-lounge': 'card-lounge.png',
@@ -69,6 +74,11 @@ const MODE_THUMBNAILS = Object.freeze({
     'flappy-classic': 'mode-thumbnails/flappy-classic-generated.png',
     'flappy-glider3d': 'mode-thumbnails/flappy-glider3d-generated.jpg',
     'flappy-multilane': 'mode-thumbnails/flappy-multilane.png',
+    'bulkhead-3d': 'game-thumbnails/bulkhead.webp',
+    'bulkhead-2d': 'mode-thumbnails/bulkhead-2d.webp',
+    'colloid-free': 'game-thumbnails/colloid-climb.webp',
+    'colloid-microbe': 'mode-thumbnails/colloid-microbe.webp',
+    'colloid-crowd': 'mode-thumbnails/colloid-crowd.webp',
     'go-cuboid': 'game-thumbnails/go-cube.jpg',
     'go-rectangle': 'mode-thumbnails/go-rectangle.png',
     'rod-3d': 'game-thumbnails/rod-balance.jpg',
@@ -203,6 +213,11 @@ const ART_ALIASES = Object.freeze({
     'flappy-classic': 'flappy',
     'flappy-glider3d': 'flappy',
     'flappy-multilane': 'flappy',
+    'bulkhead-3d': 'bulkhead',
+    'bulkhead-2d': 'bulkhead',
+    'colloid-free': 'colloid-climb',
+    'colloid-microbe': 'colloid-climb',
+    'colloid-crowd': 'colloid-climb',
     'tetris-rectangular': 'reromo-tetris',
     'tetris-structural': 'reromo-tetris',
     'tetris-circular': 'reromo-tetris',
@@ -272,7 +287,7 @@ const escapeAttribute = value => String(value ?? '').replaceAll('&', '&amp;').re
 export function gameArtworkMarkup(artKey, label = '') {
     const baseKey = ART_ALIASES[artKey] || artKey;
     const launcher = LAUNCHER_THUMBNAILS[baseKey];
-    const thumbnail = MODE_THUMBNAILS[artKey] || (launcher && `game-thumbnails/${launcher}`);
+    const thumbnail = MODE_THUMBNAILS[artKey] || (artKey.startsWith('tabletop-') && `mode-thumbnails/${artKey}.webp`) || (launcher && `game-thumbnails/${launcher}`);
     if (thumbnail) {
         return `<img class="game-card-art${artKey.startsWith('twisty-') ? ' twisty-card-art' : ''}" src="assets/${thumbnail}" alt="${escapeAttribute(label)}" draggable="false">`;
     }

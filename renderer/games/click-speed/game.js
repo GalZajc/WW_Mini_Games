@@ -1,4 +1,6 @@
 import { BaseGame } from '../../core/BaseGame.js';
+import { desk, paper } from '../../core/backdrop2d.js';
+import { SERIF } from '../../core/scenery2d.js';
 import { requirePositiveNumber } from '../../core/SettingsValidation.js';
 
 /**
@@ -82,23 +84,8 @@ export default class ClickSpeedGame extends BaseGame {
         const ctx = this.ctx;
         const w = this.w, h = this.h;
 
-        const sky = ctx.createLinearGradient(0, 0, 0, h);
-        sky.addColorStop(0, '#65caf5');
-        sky.addColorStop(0.72, '#bdefff');
-        sky.addColorStop(1, '#e8fbff');
-        ctx.fillStyle = sky;
-        ctx.fillRect(0, 0, w, h);
-
-        ctx.fillStyle = '#4bc541';
-        ctx.beginPath();
-        ctx.moveTo(0, h * 0.86);
-        for (let x = 0; x <= w; x += 64) {
-            ctx.quadraticCurveTo(x + 32, h * 0.83 - 8 * Math.sin(x * 0.018), x + 64, h * 0.86);
-        }
-        ctx.lineTo(w, h);
-        ctx.lineTo(0, h);
-        ctx.closePath();
-        ctx.fill();
+        desk(ctx, w, h);
+        paper(ctx, w / 2 - 210, h * 0.23, 420, h * 0.5);
 
         if (this.phase === 'ready') {
             this._renderReady(ctx, w, h);
@@ -117,17 +104,17 @@ export default class ClickSpeedGame extends BaseGame {
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
 
-        ctx.fillStyle = '#203d34';
-        ctx.font = 'bold 28px Inter, sans-serif';
-        ctx.fillText('Click Speed Test', w / 2, h * 0.35);
+        ctx.fillStyle = '#2c180c';
+        ctx.font = `600 27px ${SERIF}`;
+        ctx.fillText('Click Speed', w / 2, h * 0.37);
 
-        ctx.fillStyle = 'rgba(32,61,52,0.68)';
+        ctx.fillStyle = 'rgba(70,42,20,0.68)';
         ctx.font = '14px Inter, sans-serif';
         ctx.fillText(`Click as fast as you can for ${this.duration} seconds`, w / 2, h * 0.43);
 
         // Pulsing prompt
         const alpha = 0.4 + 0.3 * Math.sin(Date.now() / 400);
-        ctx.fillStyle = `rgba(35, 135, 49, ${alpha + 0.25})`;
+        ctx.fillStyle = `rgba(150, 88, 24, ${alpha + 0.25})`;
         ctx.font = '16px Inter, sans-serif';
         ctx.fillText('Click to start', w / 2, h * 0.55);
     }
@@ -140,7 +127,7 @@ export default class ClickSpeedGame extends BaseGame {
         for (const a of this.clickAnim) {
             const r = a.t * 200;
             const alpha = 1 - a.t / 0.4;
-            ctx.strokeStyle = `rgba(38, 166, 57, ${alpha * 0.72})`;
+            ctx.strokeStyle = `rgba(176, 112, 36, ${alpha * 0.72})`;
             ctx.lineWidth = 2;
             ctx.beginPath();
             ctx.arc(a.x, a.y, r, 0, Math.PI * 2);
@@ -150,33 +137,33 @@ export default class ClickSpeedGame extends BaseGame {
         // Big click count
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
-        ctx.fillStyle = '#203d34';
-        ctx.font = 'bold 72px Inter, sans-serif';
+        ctx.fillStyle = '#2c180c';
+        ctx.font = `600 72px ${SERIF}`;
         ctx.fillText(this.clicks.toString(), w / 2, h * 0.38);
 
         // CPS live
         const cps = this.elapsed > 0 ? (this.clicks / this.elapsed).toFixed(1) : '0.0';
-        ctx.fillStyle = 'rgba(32,61,52,0.66)';
+        ctx.fillStyle = 'rgba(70,42,20,0.66)';
         ctx.font = '16px Inter, sans-serif';
         ctx.fillText(`${cps} clicks/sec`, w / 2, h * 0.48);
 
         // Timer text
-        ctx.fillStyle = '#b45b14';
-        ctx.font = 'bold 22px JetBrains Mono, monospace';
+        ctx.fillStyle = '#a8321f';
+        ctx.font = '600 20px Inter, sans-serif';
         ctx.fillText(remaining.toFixed(1) + 's', w / 2, h * 0.58);
 
         // Progress bar
-        const barW = w * 0.5;
+        const barW = 320;
         const barH = 4;
         const barX = (w - barW) / 2;
         const barY = h * 0.64;
 
-        ctx.fillStyle = 'rgba(39,89,54,.22)';
+        ctx.fillStyle = 'rgba(90,55,25,.2)';
         ctx.fillRect(barX, barY, barW, barH);
 
         const progGrad = ctx.createLinearGradient(barX, 0, barX + barW * progress, 0);
-        progGrad.addColorStop(0, '#238b32');
-        progGrad.addColorStop(1, '#68dc51');
+        progGrad.addColorStop(0, '#8a5a1e');
+        progGrad.addColorStop(1, '#dcae5e');
         ctx.fillStyle = progGrad;
         ctx.fillRect(barX, barY, barW * progress, barH);
     }
@@ -187,24 +174,24 @@ export default class ClickSpeedGame extends BaseGame {
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
 
-        ctx.fillStyle = '#238b32';
-        ctx.font = 'bold 28px Inter, sans-serif';
+        ctx.fillStyle = '#8a5a1e';
+        ctx.font = `600 27px ${SERIF}`;
         ctx.fillText('Results', w / 2, h * 0.28);
 
-        ctx.fillStyle = '#203d34';
-        ctx.font = 'bold 56px Inter, sans-serif';
+        ctx.fillStyle = '#2c180c';
+        ctx.font = `600 56px ${SERIF}`;
         ctx.fillText(`${cps}`, w / 2, h * 0.40);
 
-        ctx.fillStyle = 'rgba(32,61,52,0.68)';
+        ctx.fillStyle = 'rgba(70,42,20,0.68)';
         ctx.font = '14px Inter, sans-serif';
         ctx.fillText('clicks per second', w / 2, h * 0.48);
 
-        ctx.fillStyle = 'rgba(32,61,52,0.54)';
+        ctx.fillStyle = 'rgba(70,42,20,0.54)';
         ctx.font = '13px Inter, sans-serif';
         ctx.fillText(`${this.clicks} clicks in ${this.duration}s`, w / 2, h * 0.54);
 
         const alpha = 0.3 + 0.2 * Math.sin(Date.now() / 400);
-        ctx.fillStyle = `rgba(32,61,52,${alpha + 0.28})`;
+        ctx.fillStyle = `rgba(70,42,20,${alpha + 0.28})`;
         ctx.font = '13px Inter, sans-serif';
         ctx.fillText('Click to retry', w / 2, h * 0.66);
     }

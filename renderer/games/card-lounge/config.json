@@ -2,5 +2,6 @@
     "name": "Card Lounge",
     "description": "All classic card games in one place: Blackjack, Crazy Eights, War, and Memory.",
     "icon": "🃏",
-    "type": "2d"
+    "type": "2d",
+    "hidden": true
 }

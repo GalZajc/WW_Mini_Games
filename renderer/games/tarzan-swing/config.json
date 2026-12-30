@@ -1,6 +1,6 @@
 {
-    "name": "Tarzan Swing",
-    "description": "Swing, pull up, release and catch the next jungle vine.",
+    "name": "Vine Swing",
+    "description": "Hold a vine, let go at the right moment and catch the next one.",
     "icon": "🌿",
     "type": "2d"
 }

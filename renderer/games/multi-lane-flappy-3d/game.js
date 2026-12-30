@@ -1,3 +1,4 @@
+import { Sea } from '../../core/scenery3d.js';
 import { BaseGame } from '../../core/BaseGame.js';
 import * as THREE from '../../../node_modules/three/build/three.module.js';
 import { requireFiniteNumber, requireInteger, requirePositiveNumber } from '../../core/SettingsValidation.js';
@@ -69,21 +70,19 @@ export default class MultiLaneFlappy3DGame extends BaseGame {
 
     _setupThree() {
         this.renderer = new THREE.WebGLRenderer({ canvas: this.canvas, antialias: true });
-        this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+        this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.5));
         this.renderer.setSize(this.canvas.width, this.canvas.height);
         this.renderer.shadowMap.enabled = true;
         this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 
         this.scene = new THREE.Scene();
-        this.scene.background = new THREE.Color(0x82cafa);
-        this.scene.fog = new THREE.FogExp2(0x82cafa, 0.0045);
+        this.world = new Sea(this.scene);
         this.camera = new THREE.PerspectiveCamera(66, this.canvas.width / this.canvas.height, 0.1, 1200);
 
-        this.scene.add(new THREE.HemisphereLight(0xfff4d6, 0x173c5c, 1.7));
-        const sun = new THREE.DirectionalLight(0xffffff, 1.6);
+        const sun = new THREE.DirectionalLight(0xffeedd, 1.9);
         sun.position.set(80, 160, 70);
         sun.castShadow = true;
-        sun.shadow.mapSize.set(2048, 2048);
+        sun.shadow.mapSize.set(1024, 1024);
         sun.shadow.camera.left = -160;
         sun.shadow.camera.right = 160;
         sun.shadow.camera.top = 160;
@@ -91,18 +90,6 @@ export default class MultiLaneFlappy3DGame extends BaseGame {
         sun.shadow.camera.far = 600;
         this.scene.add(sun);
         this.sun = sun;
-
-        const sea = new THREE.Mesh(
-            new THREE.PlaneGeometry(8000, 8000),
-            new THREE.MeshPhongMaterial({ color: 0x176b9b, specular: 0x9edfff, shininess: 100 }),
-        );
-        sea.rotation.x = -Math.PI / 2;
-        sea.receiveShadow = true;
-        this.scene.add(sea);
-
-        const grid = new THREE.GridHelper(8000, 320, 0x174d6e, 0x1b5574);
-        grid.position.y = 0.04;
-        this.scene.add(grid);
 
         // Permanent lane boundaries make the parallel tracks readable even when
         // perspective causes distant hoops to visually converge.
@@ -120,12 +107,12 @@ export default class MultiLaneFlappy3DGame extends BaseGame {
             this.scene.add(new THREE.Line(geometry, material));
         }
 
-        this.ringGeometry = new THREE.TorusGeometry(this.ringRadius, 0.32, 8, 28);
-        this.pillarGeometry = new THREE.CylinderGeometry(0.55, 1.35, 100, 8);
-        this.activeRingMaterial = new THREE.MeshPhongMaterial({ color: 0x36c47a, emissive: 0x082d19, flatShading: true });
-        this.passedRingMaterial = new THREE.MeshPhongMaterial({ color: 0x168a50, emissive: 0x042516, flatShading: true });
-        this.pillarMaterial = new THREE.MeshPhongMaterial({ color: 0x25875a, emissive: 0x061a10, flatShading: true });
-        this.failedMaterial = new THREE.MeshPhongMaterial({ color: 0xf02d4f, emissive: 0x5c0615, flatShading: true });
+        this.ringGeometry = new THREE.TorusGeometry(this.ringRadius, 0.34, 14, 56);
+        this.pillarGeometry = new THREE.CylinderGeometry(0.5, 1.2, 100, 18);
+        this.activeRingMaterial = new THREE.MeshPhongMaterial({ color: 0xe0a63c, emissive: 0x3a2204, specular: 0xffe7ab, shininess: 90 });
+        this.passedRingMaterial = new THREE.MeshPhongMaterial({ color: 0x8a6a34, emissive: 0x1a1004 });
+        this.pillarMaterial = new THREE.MeshPhongMaterial({ color: 0x8a5228, emissive: 0x1a0c03, shininess: 40 });
+        this.failedMaterial = new THREE.MeshPhongMaterial({ color: 0xc8301f, emissive: 0x4a0500 });
     }
 
     _createBirds() {
@@ -330,9 +317,9 @@ export default class MultiLaneFlappy3DGame extends BaseGame {
             <div style="min-width:52px;padding:5px 7px;border-radius:5px;text-align:center;
                         background:${bird.alive ? 'rgba(14,24,42,.76)' : 'rgba(70,10,18,.82)'};
                         border:1px solid ${bird.alive ? 'rgba(255,255,255,.25)' : '#ef476f'};
-                        color:#fff;text-shadow:0 1px 3px #000;">
-                <div style="font-size:12px;font-weight:800;color:#ffd166">${LANE_KEYS[lane]}</div>
-                <div style="font-size:18px;font-weight:700">${bird.score}</div>
+                        color:#f7ead0;text-shadow:0 1px 3px #000;">
+                <div style="font-size:12px;font-weight:600;color:#dcae5e">${LANE_KEYS[lane]}</div>
+                <div style="font-size:16px;font-weight:700">${bird.score}</div>
                 <div style="font-size:9px;opacity:.7">${bird.alive ? `LANE ${lane + 1}` : 'OUT'}</div>
             </div>
         `).join('');
@@ -362,16 +349,16 @@ export default class MultiLaneFlappy3DGame extends BaseGame {
         const overlay = document.createElement('div');
         overlay.style.cssText = `
             position:fixed;inset:0;z-index:800;display:flex;flex-direction:column;
-            align-items:center;justify-content:center;background:rgba(39,94,61,.32);
-            font-family:Inter,sans-serif;color:#202724;
+            align-items:center;justify-content:center;background:rgba(14,6,2,.42);
+            font-family:Inter,sans-serif;color:#f0dfbd;
         `;
         overlay.innerHTML = `
-            <div style="min-width:360px;padding:22px 26px;border:2px solid #59645d;border-radius:18px;background:rgba(235,240,236,.96);box-shadow:0 20px 55px rgba(35,65,44,.3);text-align:center;">
-                <div style="font-size:39px;font-weight:800;color:#d9363e;margin-bottom:10px">A BIRD MISSED</div>
-                <div style="font-size:15px;margin-bottom:8px;color:#59645d">Every active bird must clear every hoop row.</div>
-                <div style="font-size:26px">Total score: <b style="color:#b87b00">${this.score}</b></div>
-                <div style="font-size:16px;margin:7px 0 24px;color:#59645d">Highscore: ${this.highScore}</div>
-                <button data-restart style="padding:10px 25px;border:2px solid #187127;border-radius:9px;background:linear-gradient(#69d84e,#24952d);color:#fff;font-weight:800;cursor:pointer">▶ Play Again</button>
+            <div style="min-width:170px;padding:16px 19px;border:1px solid rgba(220,174,94,.45);border-radius:7px;background:linear-gradient(180deg,rgba(52,33,20,.94),rgba(31,18,10,.95));box-shadow:0 8px 24px rgba(0,0,0,.38);text-align:center;">
+                <div style="font-size:28px;font-weight:600;color:#ff9a7a;margin-bottom:10px">A BIRD MISSED</div>
+                <div style="font-size:15px;margin-bottom:8px;color:rgba(240,223,189,.72)">Every active bird must clear every hoop row.</div>
+                <div style="font-size:21px">Total score: <b style="color:#dcae5e">${this.score}</b></div>
+                <div style="font-size:15px;margin:7px 0 24px;color:rgba(240,223,189,.72)">Best: ${this.highScore}</div>
+                <button data-restart style="padding:7px 18px;border:1px solid #6d4517;border-radius:5px;background:linear-gradient(180deg,#e9c57c,#b9853a);color:#2c180c;font-weight:600;cursor:pointer">Play again</button>
             </div>
         `;
         document.body.appendChild(overlay);

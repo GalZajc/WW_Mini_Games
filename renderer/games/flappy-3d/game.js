@@ -1,3 +1,4 @@
+import { Sea } from '../../core/scenery3d.js';
 import { BaseGame } from '../../core/BaseGame.js';
 import { requireFiniteNumber, requirePositiveNumber } from '../../core/SettingsValidation.js';
 import * as THREE from '../../../node_modules/three/build/three.module.js';
@@ -163,7 +164,7 @@ export default class Flappy3DGame extends BaseGame {
             el.style.cssText = `
                 position:fixed; top:18px; left:50%; transform:translateX(-50%);
                 z-index:700; font-family:Inter,sans-serif; font-weight:700;
-                color:#fff; letter-spacing:1px; text-align:center; line-height:1.15;
+                color:#f7ead0; letter-spacing:1px; text-align:center; line-height:1.15;
                 text-shadow: 0 2px 8px rgba(0,0,0,0.6), 0 0 20px rgba(255,255,200,0.25);
                 pointer-events:none; user-select:none;
             `;
@@ -171,9 +172,9 @@ export default class Flappy3DGame extends BaseGame {
             this._scoreElem = el;
         }
         this._scoreElem.innerHTML = `
-            <div style="font-size:34px;">Score: <span data-score-value>0</span></div>
-            <div style="font-size:14px;color:rgba(255,255,255,0.72);margin-top:4px;">
-                Highscore: <span data-highscore-value>0</span>
+            <div style="font-size:25px;">Score: <span data-score-value>0</span></div>
+            <div style="font-size:14px;color:#f7ead0;margin-top:4px;">
+                Best: <span data-highscore-value>0</span>
             </div>
         `;
         this._scoreValueElem = this._scoreElem.querySelector('[data-score-value]');
@@ -196,47 +197,31 @@ export default class Flappy3DGame extends BaseGame {
 
     _setupThree() {
         this.renderer = new THREE.WebGLRenderer({ canvas: this.canvas, antialias: true });
-        this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+        this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.5));
         this.renderer.setSize(this.canvas.width, this.canvas.height);
         this.renderer.shadowMap.enabled = true;
         this.renderer.shadowMap.type    = THREE.PCFSoftShadowMap;
 
         this.scene            = new THREE.Scene();
-        this.scene.fog        = new THREE.FogExp2(0x87ceeb, 0.005);
-        this.scene.background = new THREE.Color(0x87ceeb);
+        this.world = new Sea(this.scene);
 
         this.camera = new THREE.PerspectiveCamera(70, this.canvas.width / this.canvas.height, 0.1, 1000);
 
         // Lights
-        this.scene.add(new THREE.AmbientLight(0xfff0cc, 0.6));
-        const sun = new THREE.DirectionalLight(0xffeedd, 1.3);
+        const sun = new THREE.DirectionalLight(0xffeedd, 1.9);
         sun.position.set(100, 200, 80);
         sun.castShadow             = true;
-        sun.shadow.mapSize.width   = 2048;
-        sun.shadow.mapSize.height  = 2048;
+        sun.shadow.mapSize.width   = 1024;
+        sun.shadow.mapSize.height  = 1024;
         sun.shadow.camera.near     = 1;
         sun.shadow.camera.far      = 1500;
-        sun.shadow.camera.left     = -300;
-        sun.shadow.camera.right    = 300;
-        sun.shadow.camera.top      = 300;
-        sun.shadow.camera.bottom   = -300;
+        sun.shadow.camera.left     = -140;
+        sun.shadow.camera.right    = 140;
+        sun.shadow.camera.top      = 140;
+        sun.shadow.camera.bottom   = -140;
         sun.shadow.bias            = -0.0005;
         this.scene.add(sun);
         this.sunLight = sun;
-        this.scene.add(new THREE.DirectionalLight(0xaaccff, 0.3));
-
-        // Water
-        const sea = new THREE.Mesh(
-            new THREE.PlaneGeometry(8000, 8000),
-            new THREE.MeshPhongMaterial({ color: 0x1a6696, specular: 0x88ccff, shininess: 120 })
-        );
-        sea.rotation.x = -Math.PI / 2;
-        sea.receiveShadow = true;
-        this.scene.add(sea);
-
-        const grid = new THREE.GridHelper(8000, 200, 0x0d4466, 0x0f3355);
-        grid.position.y = 0.05;
-        this.scene.add(grid);
 
         // ── Bird ────────────────────────────────────
         // Local axes: +X = right, +Y = up, -Z = forward (direction of travel when birdYaw=0)
@@ -248,7 +233,7 @@ export default class Flappy3DGame extends BaseGame {
         const BR = this.birdRadius;
 
         const bodyMat = new THREE.MeshPhongMaterial({ color: 0xffd93d, emissive: 0x221800, shininess: 55 });
-        this.birdMesh = new THREE.Mesh(new THREE.SphereGeometry(BR, 20, 14), bodyMat);
+        this.birdMesh = new THREE.Mesh(new THREE.SphereGeometry(BR, 36, 24), bodyMat);
         this.birdMesh.castShadow = true;
 
         // Eyes — front-upper sides, visible from camera (behind) and from front
@@ -282,7 +267,7 @@ export default class Flappy3DGame extends BaseGame {
         // Beak — cone, tip in -Z direction (forward)
         // ConeGeometry: tip at +Y by default.
         // rotateX(-PI/2): +Y → -Z, so tip ends up at -Z. ✓
-        const beakGeo = new THREE.ConeGeometry(BR * 0.20, BR * 0.50, 7);
+        const beakGeo = new THREE.ConeGeometry(BR * 0.20, BR * 0.50, 20);
         beakGeo.rotateX(-Math.PI / 2);
         const beak = new THREE.Mesh(beakGeo, new THREE.MeshPhongMaterial({ color: 0xff6b35, emissive: 0x330d00 }));
         beak.position.set(0, -BR * 0.08, -BR * 1.1);  // centered, pointing -Z
@@ -290,9 +275,9 @@ export default class Flappy3DGame extends BaseGame {
 
         // Wings — left and right, flapping independently
         const makeWing = (sx) => {
-            const geo = new THREE.SphereGeometry(BR * 0.65, 8, 4);
+            const geo = new THREE.SphereGeometry(BR * 0.65, 24, 12);
             geo.scale(1.0, 0.18, 0.80);
-            const w = new THREE.Mesh(geo, new THREE.MeshPhongMaterial({ color: 0xf0c420, emissive: 0x1a1000, flatShading: true }));
+            const w = new THREE.Mesh(geo, new THREE.MeshPhongMaterial({ color: 0xe0a52c, emissive: 0x1a1000 }));
             w.position.set(sx * BR * 1.05, -BR * 0.18, 0);
             w.castShadow = true;
             this.birdMesh.add(w);
@@ -302,22 +287,22 @@ export default class Flappy3DGame extends BaseGame {
         this.wingR = makeWing( 1);
 
         // Tail — behind (+Z)
-        const tailGeo = new THREE.ConeGeometry(BR * 0.28, BR * 0.40, 5);
+        const tailGeo = new THREE.ConeGeometry(BR * 0.28, BR * 0.40, 18);
         tailGeo.rotateX(Math.PI / 2);   // tip → +Z (backward)
-        const tail = new THREE.Mesh(tailGeo, new THREE.MeshPhongMaterial({ color: 0xe8b800, emissive: 0x150d00, flatShading: true }));
+        const tail = new THREE.Mesh(tailGeo, new THREE.MeshPhongMaterial({ color: 0xd6962a, emissive: 0x150d00 }));
         tail.position.set(0, -BR * 0.08, BR * 1.0);
         this.birdMesh.add(tail);
 
         this.scene.add(this.birdMesh);
 
         // Shared geometry / materials
-        this.ringGeo   = new THREE.TorusGeometry(this.ringRadius, 0.38, 8, 36);
-        this.matActive = new THREE.MeshPhongMaterial({ color: 0x3cb478, emissive: 0x0a2e18, shininess: 40, flatShading: true });
-        this.matPassed = new THREE.MeshPhongMaterial({ color: 0x3cb478, emissive: 0x062214, shininess: 20, flatShading: true });
-        this.matDanger = new THREE.MeshPhongMaterial({ color: 0xff3333, emissive: 0x550000, flatShading: true });
+        this.ringGeo   = new THREE.TorusGeometry(this.ringRadius, 0.42, 16, 64);
+        this.matActive = new THREE.MeshPhongMaterial({ color: 0xe0a63c, emissive: 0x3a2204, specular: 0xffe7ab, shininess: 90 });
+        this.matPassed = new THREE.MeshPhongMaterial({ color: 0x8a6a34, emissive: 0x1a1004, shininess: 30 });
+        this.matDanger = new THREE.MeshPhongMaterial({ color: 0xc8301f, emissive: 0x4a0500 });
 
-        this.pillarGeo     = new THREE.CylinderGeometry(0.7, 1.8, 200, 8);
-        this.pillarMat     = new THREE.MeshPhongMaterial({ color: 0x2d8a5e, emissive: 0x061a0e, flatShading: true });
+        this.pillarGeo     = new THREE.CylinderGeometry(0.62, 1.5, 200, 20);
+        this.pillarMat     = new THREE.MeshPhongMaterial({ color: 0x8a5228, emissive: 0x1a0c03, shininess: 40 });
         this.pillarMatDead = this.matDanger; // reuse same red material for pillar on death
     }
 
@@ -767,25 +752,25 @@ export default class Flappy3DGame extends BaseGame {
         el.style.cssText = `
             position:fixed;inset:0;z-index:800;
             display:flex;flex-direction:column;align-items:center;justify-content:center;
-            background:rgba(39,94,61,.32);font-family:Inter,sans-serif;color:#202724;
+            background:rgba(14,6,2,.42);font-family:Inter,sans-serif;color:#f0dfbd;
         `;
         el.innerHTML = `
-            <div style="min-width:330px;padding:22px 26px;border:2px solid #59645d;border-radius:18px;background:rgba(235,240,236,.96);box-shadow:0 20px 55px rgba(35,65,44,.3);text-align:center;">
-            <div style="font-size:40px;font-weight:800;color:#d9363e;margin-bottom:10px;">GAME OVER</div>
-            <div style="font-size:28px;margin-bottom:8px;color:#202724;">
-                Score: <b style="color:#b87b00">${this.score}</b>
+            <div style="min-width:170px;padding:16px 19px;border:1px solid rgba(220,174,94,.45);border-radius:7px;background:linear-gradient(180deg,rgba(52,33,20,.94),rgba(31,18,10,.95));box-shadow:0 8px 24px rgba(0,0,0,.38);text-align:center;">
+            <div style="font-size:28px;font-weight:600;color:#ff9a7a;margin-bottom:10px;">Game over</div>
+            <div style="font-size:22px;margin-bottom:8px;color:#f0dfbd;">
+                Score: <b style="color:#dcae5e">${this.score}</b>
             </div>
-            <div style="font-size:18px;margin-bottom:12px;color:#334039;">
-                Highscore: <b style="color:#b87b00">${this.highScore}</b>
+            <div style="font-size:16px;margin-bottom:12px;color:#f0dfbd;">
+                Best: <b style="color:#dcae5e">${this.highScore}</b>
             </div>
-            <div style="font-size:13px;color:#68736c;margin-bottom:24px;">
+            <div style="font-size:13px;color:rgba(240,223,189,.72);margin-bottom:24px;">
                 ${this._dieMsg}
             </div>
             <div>
                 <button id="btn-r3d" style="
-                    padding:11px 30px;font-size:14px;border-radius:9px;border:2px solid #187127;cursor:pointer;
-                    background:linear-gradient(#69d84e,#24952d);color:#fff;font-family:Inter,sans-serif;font-weight:800;">
-                    ▶ Play Again
+                    padding:8px 22px;font-size:14px;border-radius:5px;border:1px solid #6d4517;cursor:pointer;
+                    background:linear-gradient(180deg,#e9c57c,#b9853a);color:#2c180c;font-family:Inter,sans-serif;font-weight:600;">
+                    Play again
                 </button>
             </div>
             </div>

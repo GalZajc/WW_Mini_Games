@@ -1,0 +1,3 @@
+/** brain.js must answer as brain.py: node check.mjs check.json (from export.py --check) */
+import { readFileSync } from 'node:fs'; import { mind } from '../../renderer/games/cliff-bumpers/brain.js';
+let worst = 0, n = 0; JSON.parse(readFileSync(process.argv[2])).forEach((c, i) => c.me.forEach((me, j) => { const y = mind(i).think(Float32Array.from(me), Float32Array.from(c.others[j].flat()), c.n[j]); c.want[j].forEach((w, k) => { worst = Math.max(worst, Math.abs(y[k] - w)); n++; }); })); console.log(`${n} answers, largest difference ${worst.toExponential(2)}`); process.exitCode = worst > 1e-3 ? 1 : 0;

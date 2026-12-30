@@ -1,3 +1,5 @@
+import { SERIF, message, stats } from '../../core/scenery2d.js';
+import { PANEL, inPixels, meadow } from '../../core/backdrop2d.js';
 import { BaseGame } from '../../core/BaseGame.js';
 import { requireFiniteNumber, requirePositiveNumber } from '../../core/SettingsValidation.js';
 
@@ -422,29 +424,14 @@ export default class WheelieBalanceGame extends BaseGame {
         const root = document.createElement('div');
         root.className = 'wheelie-power-control';
         root.dataset.recordIndependent = 'true';
-        Object.assign(root.style, {
-            position: 'fixed',
-            top: '17px',
-            right: '22px',
-            zIndex: '7',
-            width: '236px',
-            padding: '10px 13px 9px',
-            border: '2px solid #277a39',
-            borderRadius: '12px',
-            background: 'rgba(244,252,246,.94)',
-            boxShadow: '0 5px 14px rgba(23,73,45,.24)',
-            color: '#263c34',
-            font: '700 12px Inter, sans-serif',
-            userSelect: 'none',
-        });
+        root.style.cssText = `position:fixed;right:12px;top:26px;z-index:7;width:150px;padding:6px 9px;${PANEL};font-size:11px;white-space:nowrap;user-select:none`;
         root.innerHTML = `
             <div style="display:flex;justify-content:space-between;align-items:baseline;gap:10px">
-                <span>ENGINE POWER</span>
-                <strong data-power-value style="font-size:16px;color:#238138"></strong>
+                <span>Engine power</span>
+                <strong data-power-value style="font-weight:600;color:#f0cb84"></strong>
             </div>
-            <input data-power-slider type="number" min="0" step="${IN_GAME_POWER.stepKw}" value="${this.enginePowerKw}" aria-label="Engine power in kilowatts" style="box-sizing:border-box;width:100%;padding:6px 8px;border:1px solid #277a39;border-radius:7px;background:#effbea;color:#263c34;margin:7px 0 2px">
-            <div data-power-error role="alert" style="min-height:14px;color:#b3261e;font-size:10px"></div>
-            <div style="font-size:10px;color:#63746c">Live choice · excluded from records</div>`;
+            <input data-power-slider type="number" min="0" step="${IN_GAME_POWER.stepKw}" value="${this.enginePowerKw}" aria-label="Engine power in kilowatts" style="box-sizing:border-box;width:100%;padding:3px 6px;border:1px solid rgba(220,174,94,.4);border-radius:4px;background:rgba(0,0,0,.28);color:#f7ead0;font-size:11px;margin:5px 0 1px">
+            <div data-power-error role="alert" style="white-space:normal;color:#ff9a7a;font-size:10px"></div>`;
         const slider = root.querySelector('[data-power-slider]');
         const value = root.querySelector('[data-power-value]');
         const error = root.querySelector('[data-power-error]');
@@ -857,20 +844,7 @@ export default class WheelieBalanceGame extends BaseGame {
     }
 
     _drawBackground(ctx, width, height) {
-        const sky = ctx.createLinearGradient(0, 0, 0, height);
-        sky.addColorStop(0, '#4ec4ef');
-        sky.addColorStop(0.64, '#b8edfb');
-        sky.addColorStop(1, '#e8fbff');
-        ctx.fillStyle = sky;
-        ctx.fillRect(0, 0, width, height);
-        ctx.fillStyle = 'rgba(255,255,255,.80)';
-        for (const [x, y, s] of [[105, 105, 1], [width * .62, 72, .66], [width - 170, 160, .82]]) {
-            ctx.beginPath();
-            ctx.arc(x, y, 31 * s, 0, Math.PI * 2);
-            ctx.arc(x + 34 * s, y - 8 * s, 27 * s, 0, Math.PI * 2);
-            ctx.arc(x + 65 * s, y + 2 * s, 23 * s, 0, Math.PI * 2);
-            ctx.fill();
-        }
+        inPixels(ctx, (w, h, k) => meadow(ctx, w, h, { x: this.cameraX * SIMULATION.pixelsPerMetre * k, ground: 0.8, t: performance.now() / 1000, field: false }));
         const surface = [];
         for (let logicalX = -SIMULATION.terrainRenderStepPixels;
             logicalX <= width + SIMULATION.terrainRenderStepPixels;
@@ -885,7 +859,7 @@ export default class WheelieBalanceGame extends BaseGame {
             });
         }
 
-        ctx.fillStyle = '#58c947';
+        const turf = ctx.createLinearGradient(0, SIMULATION.groundScreenY - 40, 0, height); turf.addColorStop(0, '#9cc75a'); turf.addColorStop(0.4, '#6fa63c'); turf.addColorStop(1, '#3a6d22'); ctx.fillStyle = turf;
         ctx.beginPath();
         ctx.moveTo(surface[0].x, surface[0].y);
         for (const point of surface.slice(1)) ctx.lineTo(point.x, point.y);
@@ -894,7 +868,7 @@ export default class WheelieBalanceGame extends BaseGame {
         ctx.closePath();
         ctx.fill();
 
-        ctx.fillStyle = '#4f5558';
+        const asphalt = ctx.createLinearGradient(0, SIMULATION.groundScreenY - 30, 0, SIMULATION.groundScreenY + SIMULATION.roadThicknessPixels + 30); asphalt.addColorStop(0, '#6d6a68'); asphalt.addColorStop(0.5, '#4b4846'); asphalt.addColorStop(1, '#2f2c2b'); ctx.fillStyle = asphalt;
         ctx.beginPath();
         ctx.moveTo(surface[0].x, surface[0].y);
         for (const point of surface.slice(1)) ctx.lineTo(point.x, point.y);
@@ -903,15 +877,15 @@ export default class WheelieBalanceGame extends BaseGame {
         }
         ctx.closePath();
         ctx.fill();
-        ctx.strokeStyle = '#7d888d';
+        ctx.strokeStyle = '#a39c93';
         ctx.lineWidth = 4;
         ctx.beginPath();
         ctx.moveTo(surface[0].x, surface[0].y + 3);
         for (const point of surface.slice(1)) ctx.lineTo(point.x, point.y + 3);
         ctx.stroke();
         const dashOffset = ((-this.cameraX * SIMULATION.pixelsPerMetre) % 170);
-        ctx.strokeStyle = '#f6e45a';
-        ctx.lineWidth = 5;
+        ctx.strokeStyle = '#ecd089';
+        ctx.lineWidth = 4;
         ctx.setLineDash([76, 35]);
         ctx.lineDashOffset = dashOffset;
         ctx.beginPath();
@@ -1542,77 +1516,18 @@ export default class WheelieBalanceGame extends BaseGame {
         }
     }
 
-    _drawHud(ctx, width) {
-        ctx.fillStyle = 'rgba(244,252,246,.92)';
-        ctx.strokeStyle = '#2f823a';
-        ctx.lineWidth = 2;
-        ctx.beginPath();
-        ctx.roundRect(15, 15, Math.min(455, width - 30), 94, 14);
-        ctx.fill();
-        ctx.stroke();
-        ctx.textAlign = 'left';
-        ctx.fillStyle = '#27813a';
-        ctx.font = '900 11px Inter,sans-serif';
-        ctx.fillText('WHEELIE BALANCE', 29, 38);
-        ctx.fillStyle = '#253b34';
-        ctx.font = '900 23px Inter,sans-serif';
-        ctx.fillText(`${this.distance.toFixed(2)} m`, 29, 67);
-        ctx.fillStyle = '#5c7067';
-        ctx.font = '700 12px Inter,sans-serif';
+    _drawHud(ctx) {
         const angle = Math.max(0, this._vehicleGeometry().relativePitch * 180 / Math.PI);
-        const state = this.phase === 'crashing'
-            ? (this.crashType === 'backward'
-                ? `${angle.toFixed(1)}° · falling onto the rear body`
-                : 'front tyre landed · suspension settling')
-            : (this.hasLifted
-                ? `${angle.toFixed(1)}° · ${this.wheelieTime.toFixed(1)} s`
-                : 'Hold SPACE or LMB to lift the front');
-        ctx.fillText(`${state} · best ${this.bestDistance.toFixed(2)} m`, 29, 91);
+        inPixels(ctx, () => stats(ctx, [['Distance', `${this.distance.toFixed(2)} m`], ['Angle', `${angle.toFixed(1)}°`], ['On two wheels', `${this.wheelieTime.toFixed(1)} s`], ['Best', `${this.bestDistance.toFixed(2)} m`]]));
     }
 
-    _drawOverlay(ctx, width, height) {
-        ctx.textAlign = 'center';
-        ctx.textBaseline = 'middle';
-        if (this.phase === 'countdown') {
-            const number = Math.max(1, 3 - Math.floor(this.countdownElapsed / SIMULATION.countdownStepDuration));
-            ctx.fillStyle = 'rgba(247,253,247,.94)';
-            ctx.strokeStyle = '#2f823a';
-            ctx.lineWidth = 3;
-            ctx.beginPath();
-            ctx.arc(width / 2, height / 2, 54, 0, Math.PI * 2);
-            ctx.fill();
-            ctx.stroke();
-            ctx.fillStyle = '#27813a';
-            ctx.font = '900 58px Inter,sans-serif';
-            ctx.fillText(String(number), width / 2, height / 2 + 1);
-            ctx.fillStyle = '#42574f';
-            ctx.font = '700 13px Inter,sans-serif';
-            ctx.fillText('Choose power and get ready', width / 2, height / 2 + 78);
-        } else if (this.phase === 'running' && this.startFlashRemaining > 0) {
-            ctx.fillStyle = '#27813a';
-            ctx.font = '900 58px Inter,sans-serif';
-            ctx.fillText('GO', width / 2, height / 2);
-        } else if (this.phase === 'done') {
-            ctx.fillStyle = 'rgba(27,74,48,.30)';
-            ctx.fillRect(0, 0, width, height);
-            ctx.fillStyle = '#f5fbf5';
-            ctx.strokeStyle = '#416d51';
-            ctx.lineWidth = 2;
-            ctx.beginPath();
-            ctx.roundRect(width / 2 - 215, height / 2 - 105, 430, 210, 18);
-            ctx.fill();
-            ctx.stroke();
-            ctx.fillStyle = '#d14237';
-            ctx.font = '900 26px Inter,sans-serif';
-            ctx.fillText('WHEELIE OVER', width / 2, height / 2 - 62);
-            ctx.fillStyle = '#253b34';
-            ctx.font = '900 35px Inter,sans-serif';
-            ctx.fillText(`${this.distance.toFixed(2)} m`, width / 2, height / 2 - 15);
-            ctx.fillStyle = '#5c7067';
-            ctx.font = '700 13px Inter,sans-serif';
-            ctx.fillText(this.endReason, width / 2, height / 2 + 21);
-            ctx.fillText('Press SPACE or left mouse to try again', width / 2, height / 2 + 62);
-        }
+    _drawOverlay(ctx) {
+        inPixels(ctx, (w, h) => {
+            const big = value => { ctx.font = `600 64px ${SERIF}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.lineWidth = 6; ctx.lineJoin = 'round'; ctx.strokeStyle = 'rgba(44,24,12,.7)'; ctx.strokeText(value, w / 2, h * 0.3); ctx.fillStyle = '#fbe9c4'; ctx.fillText(value, w / 2, h * 0.3); };
+            if (this.phase === 'countdown') { big(String(Math.max(1, 3 - Math.floor(this.countdownElapsed / SIMULATION.countdownStepDuration)))); message(ctx, w, h, 'Wheelie Balance', ['Hold Space or the left mouse button to lift the front.', 'Choose the engine power at the top right.'], 0.42); }
+            else if (this.phase === 'running' && this.startFlashRemaining > 0) big('Go');
+            else if (this.phase === 'done') message(ctx, w, h, `${this.distance.toFixed(2)} m`, [this.endReason, 'Press Space or the left mouse button to try again.']);
+        });
     }
 
     render() {

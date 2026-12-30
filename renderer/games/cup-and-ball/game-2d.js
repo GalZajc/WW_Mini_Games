@@ -1,4 +1,5 @@
 import { BaseGame } from '../../core/BaseGame.js';
+import { meadow } from '../../core/backdrop2d.js';
 import { requireFiniteNumber, requirePositiveNumber } from '../../core/SettingsValidation.js';
 
 /*
@@ -387,39 +388,7 @@ export default class CupAndBall2DGame extends BaseGame {
         this._updateAttemptState();
     }
 
-    _drawBackground() {
-        const ctx = this.ctx;
-        const sky = ctx.createLinearGradient(0, 0, 0, this.h);
-        sky.addColorStop(0, '#62c9ff');
-        sky.addColorStop(0.62, '#bcefff');
-        sky.addColorStop(1, '#e9fbff');
-        ctx.fillStyle = sky;
-        ctx.fillRect(0, 0, this.w, this.h);
-
-        ctx.fillStyle = 'rgba(255,255,255,0.78)';
-        for (const [x, y, radius] of [[0.14, 0.18, 24], [0.78, 0.26, 30]]) {
-            ctx.beginPath();
-            ctx.arc(this.w * x, this.h * y, radius, 0, Math.PI * 2);
-            ctx.arc(this.w * x + radius * 0.9, this.h * y + 5, radius * 0.72, 0, Math.PI * 2);
-            ctx.arc(this.w * x - radius * 0.9, this.h * y + 7, radius * 0.64, 0, Math.PI * 2);
-            ctx.fill();
-        }
-
-        const grassY = this.h * 0.82;
-        const grass = ctx.createLinearGradient(0, grassY, 0, this.h);
-        grass.addColorStop(0, '#66ce43');
-        grass.addColorStop(1, '#2b9d38');
-        ctx.fillStyle = grass;
-        ctx.beginPath();
-        ctx.moveTo(0, grassY);
-        for (let x = 0; x <= this.w; x += 48) {
-            ctx.quadraticCurveTo(x + 24, grassY - 12 - 7 * Math.sin(x * 0.021), x + 48, grassY);
-        }
-        ctx.lineTo(this.w, this.h);
-        ctx.lineTo(0, this.h);
-        ctx.closePath();
-        ctx.fill();
-    }
+    _drawBackground() { meadow(this.ctx, this.w, this.h, { ground: 0.84 }); }
 
     _drawCupAndHandle() {
         const ctx = this.ctx;
@@ -431,38 +400,11 @@ export default class CupAndBall2DGame extends BaseGame {
         const rightLip = this._worldToScreen(add(this.cupCenter, scale(axes.right, this.parameters.cupRadius)));
         const cupBottom = this._worldToScreen(add(this.cupCenter, scale(axes.up, -this.parameters.cupDepth)));
 
-        ctx.lineCap = 'round';
-        ctx.strokeStyle = '#66361f';
-        ctx.lineWidth = Math.max(14, view.scale * 0.17);
-        ctx.beginPath();
-        ctx.moveTo(base.x, base.y);
-        ctx.lineTo(cupBottom.x, cupBottom.y);
-        ctx.stroke();
-        ctx.strokeStyle = '#d98a47';
-        ctx.lineWidth *= 0.62;
-        ctx.stroke();
-
-        ctx.fillStyle = '#c96835';
-        ctx.strokeStyle = '#572819';
-        ctx.lineWidth = Math.max(4, view.scale * 0.045);
-        ctx.beginPath();
-        ctx.moveTo(leftLip.x, leftLip.y);
-        ctx.lineTo(rightLip.x, rightLip.y);
-        ctx.lineTo(cupBottom.x + (rightLip.x - cup.x) * 0.66, cupBottom.y + (rightLip.y - cup.y) * 0.66);
-        ctx.lineTo(cupBottom.x + (leftLip.x - cup.x) * 0.66, cupBottom.y + (leftLip.y - cup.y) * 0.66);
-        ctx.closePath();
-        ctx.fill();
-        ctx.stroke();
-
-        ctx.strokeStyle = '#32180f';
-        ctx.lineWidth = Math.max(6, view.scale * 0.065);
-        ctx.beginPath();
-        ctx.moveTo(leftLip.x, leftLip.y);
-        ctx.lineTo(rightLip.x, rightLip.y);
-        ctx.stroke();
-        ctx.strokeStyle = '#f0b269';
-        ctx.lineWidth *= 0.38;
-        ctx.stroke();
+        const across = Math.hypot(rightLip.x - leftLip.x, rightLip.y - leftLip.y) / 2, deep = Math.hypot(cupBottom.x - cup.x, cupBottom.y - cup.y), long = Math.hypot(base.x - cup.x, base.y - cup.y), u = Math.max(5, view.scale * 0.055); ctx.save(); ctx.translate(cup.x, cup.y); ctx.rotate(Math.atan2(rightLip.y - leftLip.y, rightLip.x - leftLip.x));
+        const wood = (r, dark) => { const g = ctx.createLinearGradient(-r, 0, r, 0); g.addColorStop(0, '#5a2a0f'); g.addColorStop(0.28, dark ? '#a55d2b' : '#dc9a5c'); g.addColorStop(0.55, dark ? '#7e4019' : '#a9602c'); g.addColorStop(1, '#3f1c08'); return g; }, line = () => { ctx.strokeStyle = 'rgba(50,20,5,.75)'; ctx.lineWidth = 1.2; ctx.stroke(); };
+        ctx.beginPath(); ctx.moveTo(-u * 1.1, deep); ctx.bezierCurveTo(-u * 0.9, deep + (long - deep) * 0.35, -u * 2.1, deep + (long - deep) * 0.6, -u * 1.5, long - u); ctx.quadraticCurveTo(-u * 2, long + u * 1.6, 0, long + u * 1.7); ctx.quadraticCurveTo(u * 2, long + u * 1.6, u * 1.5, long - u); ctx.bezierCurveTo(u * 2.1, deep + (long - deep) * 0.6, u * 0.9, deep + (long - deep) * 0.35, u * 1.1, deep); ctx.closePath(); ctx.fillStyle = wood(u * 2, true); ctx.fill(); line();
+        ctx.beginPath(); ctx.moveTo(-across - u * 0.5, 0); ctx.bezierCurveTo(-across - u * 0.6, deep * 0.7, -across * 0.66 - u * 0.4, deep * 1.02, -u * 1.5, deep + u * 0.7); ctx.lineTo(u * 1.5, deep + u * 0.7); ctx.bezierCurveTo(across * 0.66 + u * 0.4, deep * 1.02, across + u * 0.6, deep * 0.7, across + u * 0.5, 0); ctx.closePath(); ctx.fillStyle = wood(across + u, false); ctx.fill(); line();
+        const brass = (y, r, t) => { const g = ctx.createLinearGradient(-r, 0, r, 0); g.addColorStop(0, '#6d4a14'); g.addColorStop(0.3, '#ffe9ac'); g.addColorStop(0.6, '#c99334'); g.addColorStop(1, '#5a3a0c'); ctx.fillStyle = g; ctx.beginPath(); ctx.roundRect(-r, y - t / 2, 2 * r, t, t / 2); ctx.fill(); }; brass(0, across + u * 0.75, u * 0.8); brass(deep + u * 0.8, u * 1.75, u * 0.6); brass(long - u * 0.9, u * 1.7, u * 0.5); ctx.restore();
     }
 
     render() {
@@ -491,12 +433,12 @@ export default class CupAndBall2DGame extends BaseGame {
             ball.y,
             ballRadius,
         );
-        gradient.addColorStop(0, '#ffe0a2');
-        gradient.addColorStop(0.42, '#e69a58');
-        gradient.addColorStop(1, '#88472c');
+        gradient.addColorStop(0, '#ffb9a4');
+        gradient.addColorStop(0.35, '#c93726');
+        gradient.addColorStop(1, '#6e100a');
         ctx.fillStyle = gradient;
-        ctx.strokeStyle = '#542719';
-        ctx.lineWidth = Math.max(3, ballRadius * 0.13);
+        ctx.strokeStyle = 'rgba(60,10,4,.6)';
+        ctx.lineWidth = 1;
         ctx.beginPath();
         ctx.arc(ball.x, ball.y, ballRadius, 0, Math.PI * 2);
         ctx.fill();
@@ -505,17 +447,17 @@ export default class CupAndBall2DGame extends BaseGame {
 
     _ensureHud() {
         this.hud = document.createElement('div');
-        this.hud.style.cssText = 'position:fixed;top:14px;right:14px;z-index:760;pointer-events:none;font-family:Inter,system-ui,sans-serif;color:#223326;';
+        this.hud.style.cssText = 'position:fixed;top:14px;right:14px;z-index:760;pointer-events:none;font-family:Inter,system-ui,sans-serif;color:#f0dfbd;';
         this.hud.innerHTML = `
-            <div style="min-width:210px;padding:10px 14px;border:2px solid #39763c;border-radius:14px;background:rgba(240,246,240,.92);box-shadow:0 8px 22px rgba(25,78,43,.2);text-align:right">
-                <div style="font-size:10px;font-weight:900;letter-spacing:.12em;text-transform:uppercase;color:#378a3d">Consecutive catches</div>
-                <div id="cab2-streak" style="font-size:34px;font-weight:950;line-height:1.05">0</div>
+            <div style="min-width:170px;padding:7px 10px;border:1px solid rgba(220,174,94,.45);border-radius:7px;background:linear-gradient(180deg,rgba(52,33,20,.94),rgba(31,18,10,.95));box-shadow:0 8px 24px rgba(0,0,0,.38);text-align:right">
+                <div style="font-size:10px;font-weight:600;letter-spacing:.01em;color:#dcae5e">Consecutive catches</div>
+                <div id="cab2-streak" style="font-size:25px;font-weight:600;line-height:1.05">0</div>
             </div>
-            <div id="cab2-dead" style="display:none;position:fixed;inset:0;place-items:center;pointer-events:auto;background:rgba(52,84,67,.28)">
-                <div style="width:min(330px,calc(100vw - 32px));padding:20px;border:2px solid #39763c;border-radius:18px;background:#f0f6f0;box-shadow:0 20px 48px rgba(23,59,33,.28);text-align:center">
-                    <div style="font-size:12px;font-weight:900;letter-spacing:.12em;text-transform:uppercase;color:#d05438">Game over</div>
-                    <div id="cab2-result" style="margin-top:8px;font-size:30px;font-weight:950">0 catches</div>
-                    <button id="cab2-restart" type="button" style="margin-top:15px;width:100%;padding:10px;border:2px solid #277632;border-radius:11px;background:linear-gradient(#5ed750,#30a837);color:#102712;font-weight:900;cursor:pointer">Play again</button>
+            <div id="cab2-dead" style="display:none;position:fixed;inset:0;place-items:center;pointer-events:auto;background:rgba(14,6,2,.42)">
+                <div style="width:min(330px,calc(100vw - 32px));padding:14px;border:1px solid rgba(220,174,94,.45);border-radius:7px;background:linear-gradient(180deg,rgba(52,33,20,.94),rgba(31,18,10,.95));box-shadow:0 8px 24px rgba(0,0,0,.38);text-align:center">
+                    <div style="font-size:12px;font-weight:600;letter-spacing:.01em;color:#ff9a7a">Game over</div>
+                    <div id="cab2-result" style="margin-top:8px;font-size:23px;font-weight:600">0 catches</div>
+                    <button id="cab2-restart" type="button" style="margin-top:15px;width:100%;padding:7px;border:1px solid #6d4517;border-radius:5px;background:linear-gradient(180deg,#e9c57c,#b9853a);color:#2c180c;font-weight:600;cursor:pointer">Play again</button>
                 </div>
             </div>`;
         document.body.appendChild(this.hud);

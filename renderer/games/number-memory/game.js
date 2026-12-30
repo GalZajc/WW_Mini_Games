@@ -1,4 +1,5 @@
 import { BaseGame } from '../../core/BaseGame.js';
+import { INK, desk, paper, text, title } from '../../core/backdrop2d.js';
 import { requireFiniteNumber, requireInteger } from '../../core/SettingsValidation.js';
 
 export const NUMBER_MEMORY_DEFAULTS = Object.freeze({
@@ -191,64 +192,11 @@ export default class NumberMemoryGame extends BaseGame {
 
     render() {
         const ctx = this.ctx;
-        const sky = ctx.createLinearGradient(0, 0, 0, this.h);
-        sky.addColorStop(0, '#5bc8f3');
-        sky.addColorStop(1, '#d2f4ff');
-        ctx.fillStyle = sky;
-        ctx.fillRect(0, 0, this.w, this.h);
-        ctx.textAlign = 'center';
-        ctx.textBaseline = 'middle';
-        ctx.fillStyle = '#25433a';
-        ctx.font = '900 21px Inter,sans-serif';
-        ctx.fillText(`ROUND ${this.round} · ${this._requiredLength()} DIGITS`, this.w / 2, this.h * 0.13);
-
-        ctx.fillStyle = 'rgba(248,255,249,.92)';
-        ctx.strokeStyle = '#2b843c';
-        ctx.lineWidth = 4;
-        const panelWidth = Math.min(720, this.w - 50);
-        const panelHeight = Math.min(310, this.h * 0.5);
-        const panelX = (this.w - panelWidth) / 2;
-        const panelY = (this.h - panelHeight) / 2;
-        ctx.beginPath();
-        ctx.roundRect(panelX, panelY, panelWidth, panelHeight, 24);
-        ctx.fill();
-        ctx.stroke();
-
-        if (this.phase === 'showing') {
-            const digit = this._visibleDigit();
-            ctx.fillStyle = '#173e72';
-            ctx.font = '950 132px Inter,sans-serif';
-            if (digit !== null) ctx.fillText(String(digit), this.w / 2, this.h / 2);
-        } else if (this.phase === 'input') {
-            const slots = Array.from({ length: this._requiredLength() }, (_, index) => (
-                this.answer[index] ?? '•'
-            )).join('  ');
-            const size = clamp(64 - this._requiredLength() * 1.8, 24, 58);
-            ctx.fillStyle = '#173e72';
-            ctx.font = `900 ${size}px ui-monospace,Consolas,monospace`;
-            ctx.fillText(slots, this.w / 2, this.h / 2);
-            ctx.fillStyle = '#567269';
-            ctx.font = '700 14px Inter,sans-serif';
-            ctx.fillText('Type the digits · Backspace is allowed · no time limit', this.w / 2, panelY + panelHeight - 42);
-        } else {
-            ctx.fillStyle = this.phase === 'gameover' ? '#c63e36' : '#267f38';
-            ctx.font = '950 37px Inter,sans-serif';
-            const title = this.phase === 'gameover'
-                ? 'SEQUENCE LOST'
-                : (this.phase === 'correct' ? 'CORRECT' : 'NUMBER MEMORY');
-            ctx.fillText(title, this.w / 2, this.h / 2 - 38);
-            ctx.fillStyle = '#4d6a61';
-            ctx.font = '750 15px Inter,sans-serif';
-            if (this.phase === 'gameover') {
-                ctx.fillText(`Correct: ${this.sequence.slice(0, this._requiredLength()).join('')}`, this.w / 2, this.h / 2 + 14);
-                ctx.fillText(`You typed: ${this.failedAnswer}`, this.w / 2, this.h / 2 + 43);
-            } else {
-                ctx.fillText('Click or press Space when you are ready', this.w / 2, this.h / 2 + 23);
-            }
-        }
-        ctx.fillStyle = '#41635a';
-        ctx.font = '800 13px Inter,sans-serif';
-        ctx.fillText(`Best ${this.bestDigits} digits`, this.w / 2, this.h * 0.88);
+        const { w, h } = this, n = this._requiredLength(), pw = Math.min(560, w - 50), ph = Math.min(270, h * 0.46), py = (h - ph) / 2; desk(ctx, w, h); paper(ctx, (w - pw) / 2, py, pw, ph);
+        title(ctx, `Round ${this.round} · ${n} ${n === 1 ? 'digit' : 'digits'}`, w / 2, h * 0.15, 21); text(ctx, `Best ${this.bestDigits} digits`, w / 2, h * 0.86, 12.5);
+        if (this.phase === 'showing') { const digit = this._visibleDigit(); if (digit !== null) title(ctx, String(digit), w / 2, h / 2 + 6, 128, INK.dark); }
+        else if (this.phase === 'input') { title(ctx, Array.from({ length: n }, (_, i) => this.answer[i] ?? '·').join(' '), w / 2, h / 2, clamp(60 - n * 1.8, 20, 54), INK.blue); text(ctx, 'Type the digits. Backspace is allowed, there is no time limit.', w / 2, py + ph - 34, 12.5, INK.soft); }
+        else { const lost = this.phase === 'gameover'; title(ctx, lost ? 'Sequence lost' : this.phase === 'correct' ? 'Correct' : 'Number Memory', w / 2, h / 2 - 30, 32, lost ? INK.bad : this.phase === 'correct' ? INK.good : INK.dark); if (lost) { text(ctx, `Correct: ${this.sequence.slice(0, n).join('')}`, w / 2, h / 2 + 14, 14, INK.soft); text(ctx, `You typed: ${this.failedAnswer}`, w / 2, h / 2 + 38, 14, INK.soft); } else text(ctx, 'Click or press Space when you are ready.', w / 2, h / 2 + 18, 13.5, INK.soft); }
     }
 
     destroy() {

@@ -1,3 +1,4 @@
+import { Park } from '../../core/scenery3d.js';
 import { BaseGame } from '../../core/BaseGame.js';
 import * as THREE from '../../../node_modules/three/build/three.module.js';
 import { TrackballControls } from '../../../node_modules/three/examples/jsm/controls/TrackballControls.js';
@@ -43,15 +44,13 @@ export default class SphericalBowl3DModeGame extends BaseGame {
     _setupThree() {
         const p = this.parameters;
         this.renderer = new THREE.WebGLRenderer({ canvas: this.canvas, antialias: true });
-        this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+        this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
         this.renderer.setSize(this.canvas.width, this.canvas.height, false);
         this.renderer.outputColorSpace = THREE.SRGBColorSpace;
         this.renderer.shadowMap.enabled = true;
         this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 
         this.scene = new THREE.Scene();
-        this.scene.background = new THREE.Color(0x74cff4);
-        this.scene.fog = new THREE.Fog(0x74cff4, 28, 75);
         this.camera = new THREE.PerspectiveCamera(
             46,
             this.canvas.width / Math.max(1, this.canvas.height),
@@ -62,20 +61,9 @@ export default class SphericalBowl3DModeGame extends BaseGame {
         this.camera.up.set(0, 1, 0);
         this.cameraTarget = new THREE.Vector3(0, p.bowlRadius * 0.72, 0);
         this.camera.lookAt(this.cameraTarget);
-        this.scene.add(new THREE.HemisphereLight(0xf3fbff, 0x46773e, 1.7));
-        const sun = new THREE.DirectionalLight(0xfff1d2, 2.15);
-        sun.position.set(-7, 13, 9);
-        sun.castShadow = true;
-        this.scene.add(sun);
-
         const floorSize = Math.max(36, (p.movementCircleRadius || p.movementRange) * 7 + p.bowlRadius * 8);
-        this.floor = new THREE.Mesh(
-            new THREE.PlaneGeometry(floorSize, floorSize),
-            new THREE.MeshStandardMaterial({ color: 0x58c94a, roughness: 0.94 }),
-        );
-        this.floor.rotation.x = -Math.PI / 2;
-        this.floor.receiveShadow = true;
-        this.scene.add(this.floor);
+        this.park = new Park(this.scene, { radius: Math.min(75, floorSize * 1.6), sun: [-7, 13, 9], shadow: Math.max(6, p.bowlRadius * 4) });
+        this.floor = this.park.ground;
 
         this.bowlBaseHeight = Math.max(
             p.bowlRadius * 0.025,
@@ -95,11 +83,11 @@ export default class SphericalBowl3DModeGame extends BaseGame {
         this.bowlMesh = new THREE.Mesh(
             bowlGeometry,
             new THREE.MeshPhysicalMaterial({
-                color: 0x91ddf1,
-                roughness: 0.23,
+                color: 0xc4e4ea,
+                roughness: 0.12,
                 metalness: 0.02,
                 transparent: true,
-                opacity: 0.59,
+                opacity: 0.42,
                 side: THREE.DoubleSide,
                 depthWrite: false,
             }),
@@ -109,7 +97,7 @@ export default class SphericalBowl3DModeGame extends BaseGame {
         this.bowlGroup.add(this.bowlMesh);
         const wire = new THREE.Mesh(
             bowlGeometry.clone(),
-            new THREE.MeshBasicMaterial({ color: 0x185b7b, wireframe: true, transparent: true, opacity: 0.10 }),
+            new THREE.MeshBasicMaterial({ color: 0xffffff, wireframe: true, transparent: true, opacity: 0.05 }),
         );
         wire.position.y = p.bowlRadius;
         this.bowlGroup.add(wire);
@@ -119,7 +107,7 @@ export default class SphericalBowl3DModeGame extends BaseGame {
         if (rimRadius > 1e-5) {
             const rim = new THREE.Mesh(
                 new THREE.TorusGeometry(rimRadius, p.bowlRadius * 0.031, 12, 112),
-                new THREE.MeshStandardMaterial({ color: 0x246f8d, roughness: 0.38 }),
+                new THREE.MeshStandardMaterial({ color: 0xc99a4a, roughness: 0.28, metalness: 0.7 }),
             );
             rim.rotation.x = Math.PI / 2;
             rim.position.y = p.bowlRadius * (1 - Math.cos(this.bowlTheta));
@@ -300,9 +288,9 @@ export default class SphericalBowl3DModeGame extends BaseGame {
     _createHud() {
         this.hud = document.createElement('div');
         this.hud.className = 'spherical-bowl-hud';
-        this.hud.style.cssText = 'position:fixed;inset:0;z-index:6;pointer-events:none;font-family:Inter,system-ui,sans-serif;color:#263f37';
-        this.hud.innerHTML = `<div data-stats style="position:absolute;left:15px;top:15px;min-width:310px;padding:10px 14px;border:2px solid #2e813c;border-radius:13px;background:rgba(247,254,247,.91);box-shadow:0 5px 14px rgba(23,73,45,.18)"></div>
-            <div data-result style="display:none;position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);min-width:370px;padding:24px 28px;text-align:center;border:3px solid #2e813c;border-radius:20px;background:rgba(248,255,249,.95);box-shadow:0 16px 40px rgba(22,72,43,.25)"></div>`;
+        this.hud.style.cssText = 'position:fixed;inset:0;z-index:6;pointer-events:none;font-family:Inter,system-ui,sans-serif;color:#f0dfbd';
+        this.hud.innerHTML = `<div data-stats style="position:absolute;left:15px;top:15px;min-width:170px;padding:7px 10px;border:1px solid rgba(220,174,94,.45);border-radius:7px;background:linear-gradient(180deg,rgba(52,33,20,.94),rgba(31,18,10,.95));box-shadow:0 8px 24px rgba(0,0,0,.38)"></div>
+            <div data-result style="display:none;position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);min-width:170px;padding:17px 20px;text-align:center;border:1px solid rgba(220,174,94,.45);border-radius:7px;background:linear-gradient(180deg,rgba(52,33,20,.94),rgba(31,18,10,.95));box-shadow:0 8px 24px rgba(0,0,0,.38)"></div>`;
         (this.canvas.parentElement || document.body).appendChild(this.hud);
         this.statsElement = this.hud.querySelector('[data-stats]');
         this.resultElement = this.hud.querySelector('[data-result]');
@@ -607,15 +595,15 @@ export default class SphericalBowl3DModeGame extends BaseGame {
                 ? 'Throw the body as close to the target as possible'
                 : 'Throw the body as far from the circle centre as possible';
         }
-        this.statsElement.innerHTML = `<div style="font-size:10px;font-weight:900;color:#27813a;letter-spacing:.09em">${this.bodyType === 'marble' ? 'ROLLING MARBLE' : 'SLIDING PUCK'} · ${this.variant.toUpperCase()}</div>
-            <div style="font-size:23px;font-weight:950;margin-top:3px">${value}</div>
-            <div style="font-size:12px;color:#587068">${detail}</div>`;
+        this.statsElement.innerHTML = `<div style="font-size:10px;font-weight:600;color:#dcae5e;letter-spacing:.01em">${this.bodyType === 'marble' ? 'ROLLING MARBLE' : 'SLIDING PUCK'} · ${this.variant.toUpperCase()}</div>
+            <div style="font-size:19px;font-weight:600;margin-top:3px">${value}</div>
+            <div style="font-size:12px;color:rgba(240,223,189,.72)">${detail}</div>`;
         if (this.phase === 'gameover') {
             this.resultElement.style.display = '';
             const resultText = this.isBalance
                 ? `${this.result.seconds.toFixed(2)} s`
                 : (this.variant === 'target' ? `${this.result.missDistance.toFixed(2)} m from target` : `${this.result.distance.toFixed(2)} m`);
-            this.resultElement.innerHTML = `<div style="font-size:25px;font-weight:950;color:#cc4038">RUN COMPLETE</div><div style="font-size:36px;font-weight:950;margin-top:8px">${resultText}</div><div style="font-size:13px;color:#536c63;margin-top:8px">Click or press Space to try again</div>`;
+            this.resultElement.innerHTML = `<div style="font-size:20px;font-weight:600;color:#ff9a7a">RUN COMPLETE</div><div style="font-size:26px;font-weight:600;margin-top:8px">${resultText}</div><div style="font-size:13px;color:rgba(240,223,189,.72);margin-top:8px">Click or press Space to try again</div>`;
         } else {
             this.resultElement.style.display = 'none';
         }

@@ -1,4 +1,5 @@
 import { BaseGame } from '../../core/BaseGame.js';
+import { INK, PANEL, desk, text, title } from '../../core/backdrop2d.js';
 import { requireFiniteNumber, requireInteger, requirePositiveNumber } from '../../core/SettingsValidation.js';
 
 export const CUP_SHUFFLE_DEFAULTS = Object.freeze({
@@ -160,15 +161,11 @@ export default class CupShuffleGame extends BaseGame {
         const root = document.createElement('div');
         root.className = 'cup-shuffle-speed-control';
         root.dataset.recordIndependent = 'true';
-        root.style.cssText = `position:fixed;right:22px;top:17px;z-index:7;width:250px;
-            padding:10px 13px;border:2px solid #277a39;border-radius:12px;
-            background:rgba(247,254,247,.95);box-shadow:0 5px 14px rgba(23,73,45,.24);
-            color:#263c34;font:700 12px Inter,sans-serif;user-select:none`;
+        root.style.cssText = `position:fixed;right:12px;top:26px;z-index:7;width:168px;padding:6px 9px;${PANEL};white-space:nowrap;font-size:11px;user-select:none`;
         root.innerHTML = `<div style="display:flex;justify-content:space-between;gap:10px">
-            <span>SHUFFLE SPEED</span><strong data-speed-value style="font-size:16px;color:#238138"></strong></div>
-            <input data-speed-slider type="number" step="${CUP_SHUFFLE_SPEED.step}" value="${this.shuffleSpeed}" aria-label="Shuffle speed in swaps per second" style="box-sizing:border-box;width:100%;padding:6px 8px;border:1px solid #277a39;border-radius:7px;background:#effbea;color:#263c34;margin:7px 0 2px">
-            <div data-speed-error role="alert" style="min-height:14px;color:#b3261e;font-size:10px"></div>
-            <div style="font-size:10px;color:#63746c">Successful speed is the record</div>`;
+            <span>Shuffle speed</span><strong data-speed-value style="font-weight:600;color:#f0cb84"></strong></div>
+            <input data-speed-slider type="number" step="${CUP_SHUFFLE_SPEED.step}" value="${this.shuffleSpeed}" aria-label="Shuffle speed in swaps per second" style="box-sizing:border-box;width:100%;padding:3px 6px;border:1px solid rgba(220,174,94,.4);border-radius:4px;background:rgba(0,0,0,.28);color:#f7ead0;font-size:11px;margin:5px 0 1px">
+            <div data-speed-error role="alert" style="color:#ff9a7a;font-size:10px"></div>`;
         this.speedSlider = root.querySelector('[data-speed-slider]');
         this.speedValue = root.querySelector('[data-speed-value]');
         this.speedError = root.querySelector('[data-speed-error]');
@@ -362,57 +359,29 @@ export default class CupShuffleGame extends BaseGame {
     }
 
     _drawBall(ctx, x, y, radius) {
-        ctx.fillStyle = '#ffd239';
-        ctx.strokeStyle = '#7e511b';
-        ctx.lineWidth = 4;
-        ctx.beginPath();
-        ctx.arc(x, y, radius, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.stroke();
-        ctx.fillStyle = 'rgba(255,255,255,.65)';
-        ctx.beginPath();
-        ctx.arc(x - radius * 0.28, y - radius * 0.32, radius * 0.2, 0, Math.PI * 2);
-        ctx.fill();
+        ctx.fillStyle = 'rgba(10,4,0,.45)'; ctx.beginPath(); ctx.ellipse(x + radius * 0.25, y + radius * 0.9, radius * 1.15, radius * 0.3, 0, 0, Math.PI * 2); ctx.fill();
+        const g = ctx.createRadialGradient(x - radius * 0.35, y - radius * 0.4, radius * 0.05, x, y, radius); g.addColorStop(0, '#ffd9c4'); g.addColorStop(0.18, '#e2523c'); g.addColorStop(0.75, '#a01d14'); g.addColorStop(1, '#5e0d08'); ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, y, radius, 0, Math.PI * 2); ctx.fill();
+    }
+
+    /** Turned wooden cup with brass bands, painted once per size. */
+    _cupPicture(width, height, selected) {
+        const key = `${Math.round(width)}:${Math.round(height)}:${selected}`; this.cupPictures ??= new Map(); if (this.cupPictures.has(key)) return this.cupPictures.get(key); const m = width * 0.35, k = Math.min(2, window.devicePixelRatio || 1), o = document.createElement('canvas'); o.width = Math.ceil((width * 1.2 + 2 * m) * k); o.height = Math.ceil((height * 1.2 + 2 * m) * k); const c = o.getContext('2d'); c.scale(k, k); c.translate(m + width * 0.6, m + height);
+        const top = 0.39 * width, low = 0.53 * width, lip = height * 0.075, side = t => (top + (low - top) * t + Math.sin(t * Math.PI) * width * 0.02), shape = () => { c.beginPath(); c.moveTo(-top * 0.86, -height); c.quadraticCurveTo(-top, -height, -top, -height * 0.95); for (let i = 0; i <= 12; i++) c.lineTo(-side(i / 12), -height * 0.95 * (1 - i / 12)); c.quadraticCurveTo(0, height * 0.13, side(1), 0); for (let i = 12; i >= 0; i--) c.lineTo(side(i / 12), -height * 0.95 * (1 - i / 12)); c.quadraticCurveTo(top, -height, top * 0.86, -height); c.closePath(); };
+        c.fillStyle = 'rgba(8,3,0,.5)'; c.filter = `blur(${width * 0.05}px)`; c.beginPath(); c.ellipse(width * 0.1, height * 0.04, low * 1.08, height * 0.09, 0, 0, Math.PI * 2); c.fill(); c.filter = 'none'; if (selected) { c.save(); c.shadowColor = '#ffd98a'; c.shadowBlur = width * 0.28; c.fillStyle = '#e8b45c'; shape(); c.fill(); c.restore(); }
+        shape(); c.save(); c.clip(); let g = c.createLinearGradient(-low, 0, low, 0); g.addColorStop(0, '#4c210c'); g.addColorStop(0.24, '#b5622c'); g.addColorStop(0.36, '#e09a58'); g.addColorStop(0.55, '#a9572a'); g.addColorStop(1, '#3a1708'); c.fillStyle = g; c.fillRect(-low, -height, low * 2, height * 1.2); for (let i = 0; i < 34; i++) { const u = (i / 33 - 0.5) * 2; c.strokeStyle = i % 3 ? 'rgba(60,22,6,.22)' : 'rgba(255,190,120,.14)'; c.lineWidth = 0.7 + (i * 7 % 5) * 0.25; c.beginPath(); c.moveTo(u * top, -height); c.bezierCurveTo(u * top + Math.sin(i * 2.1) * 3, -height * 0.6, u * low - Math.sin(i * 1.3) * 4, -height * 0.3, u * low, height * 0.1); c.stroke(); }
+        const band = (t, size) => { const y = -height * 0.95 * (1 - t), r = side(t) + 1, b = c.createLinearGradient(-r, 0, r, 0); b.addColorStop(0, '#5d3d10'); b.addColorStop(0.3, '#ffe9ac'); b.addColorStop(0.55, '#c99334'); b.addColorStop(1, '#4b2f0a'); c.strokeStyle = b; c.lineWidth = size; c.beginPath(); c.moveTo(-r, y); c.quadraticCurveTo(0, y + height * 0.13 * (0.35 + t * 0.65), r, y); c.stroke(); }; band(0.16, lip * 0.5); band(0.24, lip * 0.22); band(0.86, lip * 0.7); c.restore();
+        g = c.createRadialGradient(-top * 0.3, -height, 0, 0, -height, top); g.addColorStop(0, '#e8ab6c'); g.addColorStop(1, '#8a451d'); c.fillStyle = g; c.beginPath(); c.ellipse(0, -height * 0.985, top * 0.9, height * 0.035, 0, 0, Math.PI * 2); c.fill();
+        const picture = { image: o, x: m + width * 0.6, y: m + height, w: o.width / k, h: o.height / k }; if (this.cupPictures.size > 8) this.cupPictures.clear(); this.cupPictures.set(key, picture); return picture;
     }
 
     _drawCup(ctx, cup) {
-        const layout = this._layout();
-        const pose = this._displayPose(cup);
-        const width = layout.cupWidth;
-        const height = layout.cupHeight;
-        const selected = this.selected.has(cup.id);
-        ctx.fillStyle = selected ? '#58d04d' : '#e84b40';
-        ctx.strokeStyle = selected ? '#1d742b' : '#762a28';
-        ctx.lineWidth = selected ? 6 : 4;
-        ctx.beginPath();
-        ctx.moveTo(pose.x - width * 0.53, pose.y - height);
-        ctx.lineTo(pose.x + width * 0.53, pose.y - height);
-        ctx.lineTo(pose.x + width * 0.39, pose.y);
-        ctx.quadraticCurveTo(pose.x, pose.y + height * 0.15, pose.x - width * 0.39, pose.y);
-        ctx.closePath();
-        ctx.fill();
-        ctx.stroke();
-        ctx.strokeStyle = '#ff9c83';
-        ctx.lineWidth = Math.max(2, width * 0.06);
-        ctx.beginPath();
-        ctx.moveTo(pose.x - width * 0.39, pose.y - height * 0.77);
-        ctx.lineTo(pose.x + width * 0.39, pose.y - height * 0.77);
-        ctx.stroke();
+        const layout = this._layout(), pose = this._displayPose(cup), q = this._cupPicture(layout.cupWidth, layout.cupHeight, this.selected.has(cup.id)); ctx.drawImage(q.image, pose.x - q.x, pose.y - q.y, q.w, q.h);
     }
 
     render() {
         const ctx = this.ctx;
-        const sky = ctx.createLinearGradient(0, 0, 0, this.h);
-        sky.addColorStop(0, '#61cdf5');
-        sky.addColorStop(1, '#d5f5ff');
-        ctx.fillStyle = sky;
-        ctx.fillRect(0, 0, this.w, this.h);
+        desk(ctx, this.w, this.h);
         const layout = this._layout();
-        ctx.fillStyle = '#75c64b';
-        ctx.fillRect(0, layout.baseY + 12, this.w, this.h - layout.baseY);
-        ctx.fillStyle = '#9a6638';
-        ctx.fillRect(0, layout.baseY + 3, this.w, 20);
-
         const ballsVisible = this.phase === 'reveal' || this.phase === 'result';
         if (ballsVisible) {
             for (const cup of this.cups.filter(item => item.hasBall)) {
@@ -422,35 +391,19 @@ export default class CupShuffleGame extends BaseGame {
         const ordered = [...this.cups].sort((a, b) => Number(this._displayPose(a).upper) - Number(this._displayPose(b).upper));
         for (const cup of ordered) this._drawCup(ctx, cup);
 
-        ctx.textAlign = 'center';
-        ctx.textBaseline = 'middle';
-        ctx.fillStyle = '#25443a';
-        ctx.font = '950 25px Inter,sans-serif';
-        const title = this.phase === 'ready'
-            ? 'CUP SHUFFLE'
+        const heading = this.phase === 'ready'
+            ? 'Cup Shuffle'
             : (this.phase === 'reveal'
                 ? `Remember ${this.parameters.ballCount === 1 ? 'the ball' : 'all balls'}`
                 : (this.phase === 'shuffle'
                     ? `Swap ${Math.min(this.moveIndex + 1, this.parameters.shuffleMoves)} / ${this.parameters.shuffleMoves}`
                     : (this.phase === 'select'
                         ? `Choose ${this.parameters.ballCount} cup${this.parameters.ballCount === 1 ? '' : 's'}`
-                        : (this.correct ? 'CORRECT' : 'WRONG CUPS'))));
-        ctx.fillText(title, this.w / 2, this.h * 0.14);
-        ctx.font = '750 14px Inter,sans-serif';
-        ctx.fillStyle = '#4e6c62';
-        if (this.phase === 'ready') ctx.fillText('Click or press Space to reveal the balls', this.w / 2, this.h * 0.2);
-        if (this.phase === 'result') {
-            ctx.fillText(
-                this.correct
-                    ? `${this.roundSpeed.toFixed(2)} swaps/s recorded · next round is faster`
-                    : 'The hidden balls are shown · click to try again',
-                this.w / 2,
-                this.h * 0.2,
-            );
-        }
-        ctx.textAlign = 'left';
-        ctx.font = '800 12px Inter,sans-serif';
-        ctx.fillText(`Best ${this.bestSpeed.toFixed(2)} swaps/s`, 18, 24);
+                        : (this.correct ? 'Correct' : 'Wrong cups'))));
+        title(ctx, heading, this.w / 2, this.h * 0.14, 27, this.phase === 'result' ? (this.correct ? INK.goodLight : INK.badLight) : INK.cream);
+        if (this.phase === 'ready') text(ctx, 'Click or press Space to see where the balls are.', this.w / 2, this.h * 0.2);
+        if (this.phase === 'result') text(ctx, this.correct ? `${this.roundSpeed.toFixed(2)} swaps/s recorded, the next round is faster.` : 'The hidden balls are shown. Click to try again.', this.w / 2, this.h * 0.2);
+        text(ctx, `Best ${this.bestSpeed.toFixed(2)} swaps/s`, 16, 20, 12, INK.dim, 'left');
     }
 
     onPause() { if (this.speedControl) this.speedControl.style.visibility = 'hidden'; }

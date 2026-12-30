@@ -2,5 +2,6 @@
     "name": "Classic Board Games",
     "description": "Ludo, Chess, Scrabble, Memory, Go, Checkers, Reversi and Callisto in one collection.",
     "icon": "♟️",
-    "type": "2d"
+    "type": "2d",
+    "hidden": true
 }

@@ -9,6 +9,7 @@ import { AudioManager }    from './AudioManager.js';
 import { SettingsManager }  from './SettingsManager.js';
 import { RecordsManager }   from './RecordsManager.js';
 import { GameLoader }       from './GameLoader.js';
+import { TitleBar } from './TitleBar.js';
 import { PauseMenu }        from './PauseMenu.js';
 import { NetworkManager }   from './NetworkManager.js';
 import { MobileControllerManager } from './MobileControllerManager.js';
@@ -34,6 +35,7 @@ class App {
         this.mobile          = new MobileControllerManager();
         this.pauseMenu       = new PauseMenu(this);
         this.mainMenu        = new MainMenu(this);
+        this.titleBar        = new TitleBar();
 
         // ── State ───────────────────────────────────
         this.state           = 'menu'; // 'menu' | 'playing'
@@ -118,6 +120,7 @@ class App {
                 }
             }
 
+            this.titleBar.sync();
             this.input.postUpdate();
             this._animFrame = requestAnimationFrame(loop);
         };
@@ -323,6 +326,18 @@ class App {
         }
     }
 
+    /** Replaces the 3D canvas by an unused one of the same size. */
+    renewCanvas3d() {
+        const old = this.canvas3d, fresh = document.createElement('canvas');
+        fresh.id = 'game-canvas-3d';
+        fresh.style.cssText = old.style.cssText;
+        fresh.width = old.width;
+        fresh.height = old.height;
+        old.replaceWith(fresh);
+        this.canvas3d = fresh;
+        return fresh;
+    }
+
     _disposeCurrentGame() {
         const was3D = this.currentConfig?.type === '3d';
 
@@ -334,11 +349,8 @@ class App {
         this.currentGame = null;
 
         if (was3D && this.canvas3d) {
-            const fresh = document.createElement('canvas');
-            fresh.id = 'game-canvas-3d';
-            fresh.style.display = 'none';
-            this.canvas3d.replaceWith(fresh);
-            this.canvas3d = fresh;
+            this.renewCanvas3d();
+            this.canvas3d.style.display = 'none';
         }
 
         const networkClose = this.network.close();

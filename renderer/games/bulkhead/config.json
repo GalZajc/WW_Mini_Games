@@ -1,0 +1,6 @@
+{
+    "name": "Bulkhead",
+    "description": "Steer a cube cell by cell through ever faster walls: a starship tunnel in 3D or a river in 2D.",
+    "icon": "🟦",
+    "type": "2d"
+}

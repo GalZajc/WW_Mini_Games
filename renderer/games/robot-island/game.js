@@ -1,3 +1,5 @@
+import { message, stats } from '../../core/scenery2d.js';
+import { inPixels, seascape } from '../../core/backdrop2d.js';
 import { BaseGame } from '../../core/BaseGame.js';
 import { requirePositiveNumber } from '../../core/SettingsValidation.js';
 import { bindModeGallery, modeGalleryMarkup } from '../../components/ModeGallery.js';
@@ -331,82 +333,7 @@ export default class RobotIslandGame extends BaseGame {
         return Math.max(Math.abs(this.position.x), Math.abs(this.position.y)) > limit * 0.72;
     }
 
-    _drawSkyAndOcean(ctx, width, horizonY = 380) {
-        // Vibrant sky gradient with sun rays
-        const sky = ctx.createLinearGradient(0, 0, 0, horizonY);
-        sky.addColorStop(0, '#42b6ee');
-        sky.addColorStop(0.65, '#9ee1f9');
-        sky.addColorStop(1, '#e5f8ff');
-        ctx.fillStyle = sky;
-        ctx.fillRect(0, 0, width, horizonY);
-
-        // Sun with warm glow halo
-        const sunX = width - 110;
-        const sunY = 75;
-        const sunGlow = ctx.createRadialGradient(sunX, sunY, 10, sunX, sunY, 70);
-        sunGlow.addColorStop(0, 'rgba(255, 245, 160, 0.95)');
-        sunGlow.addColorStop(0.4, 'rgba(255, 230, 110, 0.45)');
-        sunGlow.addColorStop(1, 'rgba(255, 230, 110, 0)');
-        ctx.fillStyle = sunGlow;
-        ctx.beginPath();
-        ctx.arc(sunX, sunY, 70, 0, Math.PI * 2);
-        ctx.fill();
-
-        ctx.fillStyle = '#fff9a6';
-        ctx.beginPath();
-        ctx.arc(sunX, sunY, 28, 0, Math.PI * 2);
-        ctx.fill();
-
-        // Stylized fluffy clouds
-        ctx.fillStyle = 'rgba(255, 255, 255, 0.82)';
-        const cloudOffsets = [
-            { x: 120 + ((this.animTime * 8) % (width + 200)) - 100, y: 85, scale: 1 },
-            { x: 450 + ((this.animTime * 5) % (width + 200)) - 100, y: 120, scale: 0.75 },
-            { x: 800 + ((this.animTime * 6) % (width + 200)) - 100, y: 65, scale: 0.85 },
-        ];
-        for (const c of cloudOffsets) {
-            ctx.save();
-            ctx.translate(c.x, c.y);
-            ctx.scale(c.scale, c.scale);
-            ctx.beginPath();
-            ctx.arc(0, 0, 22, 0, Math.PI * 2);
-            ctx.arc(18, -8, 20, 0, Math.PI * 2);
-            ctx.arc(38, 0, 22, 0, Math.PI * 2);
-            ctx.arc(20, 8, 16, 0, Math.PI * 2);
-            ctx.fill();
-            ctx.restore();
-        }
-
-        // Deep multi-layered tropical ocean
-        const ocean = ctx.createLinearGradient(0, horizonY, 0, MODEL.logicalHeight);
-        ocean.addColorStop(0, '#1575af');
-        ocean.addColorStop(0.35, '#1286cb');
-        ocean.addColorStop(0.75, '#17a1e3');
-        ocean.addColorStop(1, '#0e5f91');
-        ctx.fillStyle = ocean;
-        ctx.fillRect(0, horizonY, width, MODEL.logicalHeight - horizonY);
-
-        // Animated layered wave ripples
-        ctx.lineWidth = 2.5;
-        const waveRows = [
-            { y: horizonY + 25, speed: 1.2, amp: 4, width: 90, color: 'rgba(255,255,255,0.22)' },
-            { y: horizonY + 70, speed: 1.6, amp: 6, width: 120, color: 'rgba(255,255,255,0.28)' },
-            { y: horizonY + 130, speed: 1.0, amp: 7, width: 150, color: 'rgba(255,255,255,0.25)' },
-            { y: horizonY + 210, speed: 1.4, amp: 8, width: 180, color: 'rgba(255,255,255,0.22)' },
-            { y: horizonY + 290, speed: 0.9, amp: 9, width: 210, color: 'rgba(255,255,255,0.18)' },
-        ];
-        for (const w of waveRows) {
-            ctx.strokeStyle = w.color;
-            ctx.beginPath();
-            const phase = this.animTime * w.speed;
-            for (let x = -60; x < width + 60; x += w.width) {
-                const waveY = w.y + Math.sin(phase + x * 0.03) * w.amp;
-                ctx.moveTo(x, waveY);
-                ctx.quadraticCurveTo(x + w.width * 0.5, waveY - w.amp * 1.5, x + w.width, waveY);
-            }
-            ctx.stroke();
-        }
-    }
+    _drawSkyAndOcean(ctx, width, horizonY = 380) { inPixels(ctx, (w, h) => seascape(ctx, w, h, { horizon: horizonY / MODEL.logicalHeight, t: this.animTime })); }
 
     _drawPalmTree(ctx, x, y, scale = 1, sway = 0) {
         ctx.save();
@@ -725,11 +652,11 @@ export default class RobotIslandGame extends BaseGame {
 
         // Lush Green Grass Top
         const grassGrad = ctx.createLinearGradient(0, islandY - 22, 0, islandY + 10);
-        grassGrad.addColorStop(0, '#5ee64e');
-        grassGrad.addColorStop(0.65, '#38c431');
-        grassGrad.addColorStop(1, '#238a20');
+        grassGrad.addColorStop(0, '#a9cc62');
+        grassGrad.addColorStop(0.65, '#74a53c');
+        grassGrad.addColorStop(1, '#416f22');
         ctx.fillStyle = grassGrad;
-        ctx.strokeStyle = '#185d16';
+        ctx.strokeStyle = '#3c5f1e';
         ctx.lineWidth = 4;
         ctx.beginPath();
         ctx.roundRect(leftX, islandY - 22, islandWidth, 34, 16);
@@ -737,7 +664,7 @@ export default class RobotIslandGame extends BaseGame {
         ctx.stroke();
 
         // Grass blade fringe highlights along the surface
-        ctx.fillStyle = '#89f578';
+        ctx.fillStyle = '#c6e080';
         for (let gx = leftX + 15; gx < rightX - 15; gx += 28) {
             ctx.beginPath();
             ctx.moveTo(gx, islandY - 20);
@@ -850,11 +777,11 @@ export default class RobotIslandGame extends BaseGame {
 
         // Lush Green Grass Plateau (Top Surface)
         const grassGrad = ctx.createLinearGradient(0, topY, 0, bottomY);
-        grassGrad.addColorStop(0, '#5ee64e');
-        grassGrad.addColorStop(0.5, '#38c731');
-        grassGrad.addColorStop(1, '#239620');
+        grassGrad.addColorStop(0, '#a9cc62');
+        grassGrad.addColorStop(0.5, '#78aa40');
+        grassGrad.addColorStop(1, '#4d7d28');
         ctx.fillStyle = grassGrad;
-        ctx.strokeStyle = '#185d16';
+        ctx.strokeStyle = '#3c5f1e';
         ctx.lineWidth = 4;
         ctx.beginPath();
         ctx.roundRect(leftX, topY, islandW, islandH, 20);
@@ -918,61 +845,11 @@ export default class RobotIslandGame extends BaseGame {
         if (this.mode === '1d') this._renderOneDimensional(ctx, width);
         else this._renderTwoDimensional(ctx, width);
 
-        // High-contrast Glassmorphic HUD Badges
-        ctx.textBaseline = 'top';
-        ctx.textAlign = 'left';
-
-        // Timer badge
-        ctx.fillStyle = 'rgba(16, 52, 38, 0.82)';
-        ctx.beginPath();
-        ctx.roundRect(16, 16, 175, 42, 12);
-        ctx.fill();
-        ctx.strokeStyle = '#39a84d';
-        ctx.lineWidth = 2;
-        ctx.stroke();
-
-        ctx.font = '950 22px Inter,system-ui,sans-serif';
-        ctx.fillStyle = '#ffffff';
-        ctx.fillText(`⏱ ${this.elapsed.toFixed(2)} s`, 28, 25);
-
-        // Best badge
-        ctx.fillStyle = 'rgba(16, 52, 38, 0.72)';
-        ctx.beginPath();
-        ctx.roundRect(16, 64, 150, 28, 9);
-        ctx.fill();
-
-        ctx.font = '850 12px Inter,system-ui,sans-serif';
-        ctx.fillStyle = '#b8f5c8';
-        ctx.fillText(`BEST: ${this.bestTime.toFixed(2)} s`, 26, 71);
-
-        // Ready & Game Over Modal Dialogs
-        if (this.phase !== 'running') {
-            const isOver = this.phase === 'gameover';
-            ctx.fillStyle = 'rgba(255, 255, 255, 0.96)';
-            ctx.strokeStyle = isOver ? '#d94138' : '#27943d';
-            ctx.lineWidth = 3.5;
-            ctx.beginPath();
-            ctx.roundRect(width / 2 - 250, 120, 500, 158, 22);
-            ctx.fill();
-            ctx.stroke();
-
-            ctx.textAlign = 'center';
-            ctx.fillStyle = isOver ? '#c4342d' : '#1e7e34';
-            ctx.font = '950 32px Inter,system-ui,sans-serif';
-            ctx.fillText(isOver ? '💦 SPLASH!' : MODES[this.mode].label.toUpperCase(), width / 2, 152);
-
-            ctx.font = '800 15px Inter,system-ui,sans-serif';
-            ctx.fillStyle = '#2d4d42';
-            ctx.fillText(
-                isOver
-                    ? `Survived for ${this.elapsed.toFixed(2)} s · Press any arrow to try again!`
-                    : (this.mode === '1d'
-                        ? 'Press Left or Right. The robot never stops moving!'
-                        : 'Press Up, Down, Left, or Right to steer! Keep it on the island!'),
-                width / 2,
-                210,
-            );
-        }
+        inPixels(ctx, (w, h) => {
+            stats(ctx, [['Time', `${this.elapsed.toFixed(2)} s`], ['Best', `${this.bestTime.toFixed(2)} s`]]);
+            if (this.phase === 'gameover') message(ctx, w, h, 'Splash!', [`The robot stayed dry for ${this.elapsed.toFixed(2)} s.`, 'Press any arrow to try again.'], 0.16);
+            else if (this.phase !== 'running') message(ctx, w, h, MODES[this.mode].label, [this.mode === '1d' ? 'Press ← or →. The robot never stops moving.' : 'Steer with the arrows and keep the robot on the island.'], 0.16);
+        });
         ctx.restore();
     }
 

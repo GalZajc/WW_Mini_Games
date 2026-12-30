@@ -1,4 +1,4 @@
-const { app, BrowserWindow, ipcMain, shell } = require('electron');
+const { app, BrowserWindow, WebContentsView, ipcMain, shell } = require('electron');
 const path = require('path');
 const fs = require('fs').promises;
 const http = require('http');
@@ -9,53 +9,122 @@ ipcMain.handle('open-eggo-online', () => shell.openExternal(EGGO_ONLINE_URL));
 
 const iconPath = path.join(__dirname, 'icon.ico');
 
+const TITLE_BAR_HEIGHT = 32; // px, the same as in renderer/titlebar.html
+const SHOW_AT_LAST = 2000; // ms after which the window is shown even if its pages are still loading
+let mainWindow = null;
+let gamePage = null; // web contents with the launcher and the games
+
 function createWindow() {
-    mainWindow = new BrowserWindow({
+    const webPreferences = {
+        preload: path.join(__dirname, 'preload.js'),
+        contextIsolation: true,
+        nodeIntegration: false,
+        backgroundThrottling: !IS_HEADLESS_TEST,
+        offscreen: IS_HEADLESS_TEST && process.env.WW_MINI_GAMES_OFFSCREEN_TEST === '1',
+    };
+    const options = {
         width: 1280,
         height: 720,
         minWidth: 800,
         minHeight: 600,
         backgroundColor: '#0c0c14',
         icon: iconPath,
-        webPreferences: {
-            preload: path.join(__dirname, 'preload.js'),
-            contextIsolation: true,
-            nodeIntegration: false,
-            backgroundThrottling: !IS_HEADLESS_TEST,
-            offscreen: IS_HEADLESS_TEST && process.env.WW_MINI_GAMES_OFFSCREEN_TEST === '1',
-        },
-        frame: true,
         title: 'WW Mini Games',
         show: false,
-    });
+    };
 
-    mainWindow.setMenuBarVisibility(false);
-    mainWindow.loadFile('renderer/index.html');
-    if (IS_HEADLESS_TEST && process.env.WW_MINI_GAMES_OFFSCREEN_TEST === '1') {
-        mainWindow.webContents.setFrameRate(60);
-        mainWindow.webContents.on('paint', () => {});
+    if (IS_HEADLESS_TEST) {
+        mainWindow = new BrowserWindow({ ...options, webPreferences });
+        gamePage = mainWindow.webContents;
+    } else {
+        createTitledWindow(options, webPreferences);
     }
 
-    mainWindow.once('ready-to-show', () => {
-        if (!IS_HEADLESS_TEST) {
-            mainWindow.show();
-        }
-    });
+    mainWindow.setMenuBarVisibility(false);
+    gamePage.loadFile('renderer/index.html');
+    if (IS_HEADLESS_TEST && process.env.WW_MINI_GAMES_OFFSCREEN_TEST === '1') {
+        gamePage.setFrameRate(60);
+        gamePage.on('paint', () => {});
+    }
 
     if (process.argv.includes('--dev')) {
-        mainWindow.webContents.openDevTools({ mode: 'detach' });
+        gamePage.openDevTools({ mode: 'detach' });
     }
 
     // Forward renderer console messages to main process stdout
-    mainWindow.webContents.on('console-message', (_ev, level, message, line, sourceId) => {
+    gamePage.on('console-message', (_ev, level, message, line, sourceId) => {
         if (level >= 2) { // warnings and errors only
             console.error(`[Renderer] ${message} (${sourceId}:${line})`);
         }
     });
 
-    mainWindow.webContents.on('render-process-gone', (_ev, details) => {
+    gamePage.on('render-process-gone', (_ev, details) => {
         console.error('[CRASH] Renderer process gone:', details.reason);
     });
+}
+
+/**
+ * A window whose title bar is titlebar.html, with the search of the launcher in it. The games get a view of their own
+ * below it, so for them nothing changes: their page still begins at 0, 0 and is as large as they see it.
+ */
+function createTitledWindow(options, webPreferences) {
+    mainWindow = new BrowserWindow({
+        ...options,
+        titleBarStyle: 'hidden',
+        titleBarOverlay: { color: '#00000000', symbolColor: '#17331d', height: TITLE_BAR_HEIGHT },
+        webPreferences: { preload: path.join(__dirname, 'titlebar-preload.js'), contextIsolation: true, nodeIntegration: false },
+    });
+    const view = new WebContentsView({ webPreferences: { ...webPreferences, additionalArguments: ['--title-bar'] } });
+    gamePage = view.webContents;
+    view.setBackgroundColor('#6dc7f0');
+    mainWindow.contentView.addChildView(view);
+
+    let top = TITLE_BAR_HEIGHT; // 0 on the full screen, where there is no title bar
+    const place = () => {
+        const { width, height } = mainWindow.getContentBounds();
+        view.setBounds({ x: 0, y: top, width, height: Math.max(0, height - top) });
+    };
+    for (const event of ['resize', 'maximize', 'unmaximize', 'restore']) mainWindow.on(event, place);
+    mainWindow.on('enter-full-screen', () => { top = 0; place(); });
+    mainWindow.on('leave-full-screen', () => { top = TITLE_BAR_HEIGHT; place(); });
+    place();
+
+    // The page tells what the title bar shows (nothing during a game) and hears what is done in it.
+    const bar = mainWindow.webContents;
+    let header = null;
+    ipcMain.on('title-bar', (_ev, next, focus) => {
+        header = next;
+        bar.send('title-bar', header);
+        if (!mainWindow.isFocused()) return;
+        if (!header) gamePage.focus(); else if (focus) bar.focus();
+    });
+    ipcMain.on('title-bar-action', (_ev, action) => {
+        if (action.type !== 'search') gamePage.focus();
+        gamePage.send('title-bar-action', action);
+    });
+    bar.on('did-finish-load', () => bar.send('title-bar', header));
+
+    // The keyboard belongs to the games; only the search in the title bar may keep it.
+    mainWindow.on('focus', () => { if (!header || !bar.isFocused()) gamePage.focus(); });
+    // The menu shortcuts of the window would reach the title bar only.
+    gamePage.on('before-input-event', (event, input) => {
+        if (input.type !== 'keyDown' || !input.control || input.alt) return;
+        const key = input.key.toLowerCase();
+        if (key === 'r') gamePage.reloadIgnoringCache();
+        else if (key === 'i' && input.shift) gamePage.toggleDevTools();
+        else return;
+        event.preventDefault();
+    });
+
+    // Not `ready-to-show`: a hidden window may never be painted, and then it would never be shown.
+    const ready = [bar, gamePage].map(page => new Promise(resolve => page.once('dom-ready', resolve)));
+    const late = new Promise(resolve => setTimeout(resolve, SHOW_AT_LAST));
+    Promise.race([Promise.all(ready), late]).then(() => {
+        if (mainWindow.isDestroyed()) return;
+        mainWindow.show();
+        gamePage.focus();
+    });
+    mainWindow.loadFile('renderer/titlebar.html');
 }
 
 if (process.platform === 'win32') {
@@ -412,14 +481,14 @@ ipcMain.handle('net-host', async (_ev, rawOptions) => {
                     const peerId = `peer-${nextPeerId++}`;
                     peerSockets.set(peerId, ws);
                     peerSocket = peerSockets.values().next().value || null;
-                    mainWindow.webContents.send('net-event', {
+                    gamePage.send('net-event', {
                         type: 'connected', peerId, peerCount: peerSockets.size,
                     });
 
                     ws.on('message', (raw) => {
                         try {
                             const msg = JSON.parse(raw.toString());
-                            mainWindow.webContents.send('net-event', {
+                            gamePage.send('net-event', {
                                 type: 'message', data: msg, peerId,
                             });
                         } catch (_) {}
@@ -428,7 +497,7 @@ ipcMain.handle('net-host', async (_ev, rawOptions) => {
                     ws.on('close', () => {
                         peerSockets.delete(peerId);
                         peerSocket = peerSockets.values().next().value || null;
-                        mainWindow.webContents.send('net-event', {
+                        gamePage.send('net-event', {
                             type: 'disconnected', peerId, peerCount: peerSockets.size,
                         });
                     });
@@ -458,7 +527,7 @@ ipcMain.handle('net-join', async (_ev, code) => {
             wsClient.on('open', () => {
                 peerSocket = wsClient;
                 peerSockets.set('host', wsClient);
-                mainWindow.webContents.send('net-event', {
+                gamePage.send('net-event', {
                     type: 'connected', peerId: 'host', peerCount: 1,
                 });
                 resolve({ success: true });
@@ -467,7 +536,7 @@ ipcMain.handle('net-join', async (_ev, code) => {
             wsClient.on('message', (raw) => {
                 try {
                     const msg = JSON.parse(raw.toString());
-                    mainWindow.webContents.send('net-event', {
+                    gamePage.send('net-event', {
                         type: 'message', data: msg, peerId: 'host',
                     });
                 } catch (_) {}
@@ -476,7 +545,7 @@ ipcMain.handle('net-join', async (_ev, code) => {
             wsClient.on('close', () => {
                 peerSocket = null;
                 peerSockets.delete('host');
-                mainWindow.webContents.send('net-event', {
+                gamePage.send('net-event', {
                     type: 'disconnected', peerId: 'host', peerCount: 0,
                 });
             });
@@ -600,19 +669,19 @@ ipcMain.handle('mobile-host', async (_ev, port) => {
                         info = { ip: req.socket.remoteAddress };
                     }
 
-                    mainWindow.webContents.send('mobile-event', { type: 'connected', data: info });
+                    gamePage.send('mobile-event', { type: 'connected', data: info });
 
                     ws.on('message', (raw) => {
                         try {
                             const msg = JSON.parse(raw.toString());
-                            mainWindow.webContents.send('mobile-event', { type: 'message', data: msg });
+                            gamePage.send('mobile-event', { type: 'message', data: msg });
                         } catch (_) {}
                     });
 
                     ws.on('close', () => {
                         if (mobileSocket === ws) {
                             mobileSocket = null;
-                            mainWindow.webContents.send('mobile-event', { type: 'disconnected' });
+                            gamePage.send('mobile-event', { type: 'disconnected' });
                         }
                     });
                 });

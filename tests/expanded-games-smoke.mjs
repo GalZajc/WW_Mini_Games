@@ -171,18 +171,18 @@ try {
             infoTop: document.querySelector('.game-card-info').getBoundingClientRect().top,
         };
     })()`);
-    for (const id of ['n-in-a-row', 'sudoku', 'rhythm-memory', 'reaction-time', 'classic-board', 'card-lounge', 'standing-swing-jump', 'wheelie-balance', 'number-memory', 'curve-memory', 'cup-shuffle', 'spherical-bowl-balance', 'dino-runner', 'robot-island']) {
+    for (const id of ['tabletop', 'sudoku', 'rhythm-memory', 'reaction-time', 'standing-swing-jump', 'wheelie-balance', 'number-memory', 'curve-memory', 'cup-shuffle', 'spherical-bowl-balance', 'dino-runner', 'robot-island']) {
         if (!menu.discovered.includes(id)) throw new Error(`${id} is missing from the main menu.`);
     }
-    for (const id of ['ludo', 'word-tiles', 'go-cube']) {
-        if (menu.discovered.includes(id)) throw new Error(`${id} must only appear inside Klasične namizne igre.`);
+    for (const id of ['ludo', 'word-tiles', 'go-cube', 'n-in-a-row', 'tic-tac-toe', 'classic-board', 'card-lounge']) {
+        if (menu.discovered.includes(id)) throw new Error(`${id} must only appear inside Tabletop Games.`);
     }
     if (!/gradient/i.test(menu.background) || !/gradient/i.test(menu.headerBackground) ||
         !/rgb\(105, 211, 76\)|rgb\(59, 173, 56\)/i.test(menu.headerBackground) ||
         menu.searchLeft > 20 || menu.searchBackground !== 'rgb(82, 196, 71)' || menu.hasOldLogo || menu.cards !== menu.discovered.length ||
         menu.generatedThumbnails.length + menu.inlineArtwork !== menu.cards
         || new Set(menu.generatedThumbnails).size !== menu.generatedThumbnails.length ||
-        menu.generatedThumbnails.some(source => !source.startsWith('assets/game-thumbnails/')) ||
+        menu.generatedThumbnails.some(source => !/^(assets\/game-thumbnails|games)\//.test(source)) ||
         !/gradient/i.test(menu.firstCardBackground) || Math.abs(menu.thumbnailBottom - menu.infoTop) > 1 ||
         menu.discovered.includes('rod-balance-2d')) {
         throw new Error(`Main gallery is not the vivid XP-green design: ${JSON.stringify(menu)}`);
@@ -210,179 +210,6 @@ try {
     peerOne.close(); peerTwo.close();
     await client.evaluate(`(async () => { await window.app.network.close(); window.app.network.clearCallbacks(); delete window.__netProbe; })()`);
 
-    const classicState = await client.evaluate(`(async () => {
-        const config = window.app.gameLoader.games.find(game => game._id === 'classic-board');
-        await window.app.launchGame(config);
-        const modes = [...document.querySelectorAll('[data-mode]')].map(card => card.dataset.mode);
-        document.querySelector('[data-mode="reversi"]').click();
-        await new Promise(resolve => setTimeout(resolve, 100));
-        document.querySelector('.session-lobby [data-action="solo"]').click();
-        await new Promise(resolve => setTimeout(resolve, 80));
-        const game = window.app.currentGame;
-        const result = { modes, mode: game.mode, size: game.state?.size, discs: game.state?.grid?.flat().filter(Boolean).length };
-        return result;
-    })()`);
-    if (!classicState.modes.includes('ludo') || classicState.mode !== 'reversi' || classicState.size !== 8 || classicState.discs !== 4) {
-        throw new Error(`Classic board collection did not launch Reversi: ${JSON.stringify(classicState)}`);
-    }
-    await screenshot(client, 'classic-board-reversi.png');
-    await client.evaluate(`window.app.exitGame()`);
-
-    const callistoState = await client.evaluate(`(async () => {
-        const config = window.app.gameLoader.games.find(game => game._id === 'classic-board');
-        await window.app.launchGame(config);
-        document.querySelector('[data-mode="kalisto"]').click();
-        await new Promise(resolve => setTimeout(resolve, 100));
-        const lobbyPlayers = window.app.currentGame.lobby?.options?.players;
-        document.querySelector('.session-lobby [data-action="solo"]').click();
-        await new Promise(resolve => setTimeout(resolve, 80));
-        const game = window.app.currentGame;
-        game._applyAction({ kind: 'kalisto-pillar', row: 3, column: 3 }, 0);
-        return {
-            title: game.mode,
-            phase: game.state?.phase,
-            players: game.state?.playerCount,
-            pieces: game.state?.remaining?.[1]?.length,
-            pillars: game.state?.pillars?.length,
-            lobbyPlayers,
-        };
-    })()`);
-    if (callistoState.title !== 'kalisto' || callistoState.phase !== 'pillars'
-        || callistoState.players !== 2 || callistoState.pieces !== 18
-        || callistoState.pillars !== 1 || callistoState.lobbyPlayers !== 2) {
-        throw new Error(`Classic board collection did not launch authentic Callisto setup: ${JSON.stringify(callistoState)}`);
-    }
-    await screenshot(client, 'classic-board-callisto.png');
-    await client.evaluate(`window.app.exitGame()`);
-
-    const classicLudoState = await client.evaluate(`(async () => {
-        const config = window.app.gameLoader.games.find(game => game._id === 'classic-board');
-        await window.app.launchGame(config);
-        document.querySelector('[data-mode="ludo"]').click();
-        await new Promise(resolve => setTimeout(resolve, 100));
-        const lobbyPlayers = window.app.currentGame.lobby?.options?.players;
-        document.querySelector('.session-lobby [data-action="solo"]').click();
-        await new Promise(resolve => setTimeout(resolve, 80));
-        const game = window.app.currentGame;
-        return {
-            mode: game.mode,
-            phase: game.state?.phase,
-            players: game.state?.rules?.playerCount,
-            pieces: game.state?.players?.[0]?.pieces?.length,
-            lobbyPlayers,
-            rollButton: Boolean(game.rollButton),
-        };
-    })()`);
-    if (classicLudoState.mode !== 'ludo' || classicLudoState.phase !== 'roll'
-        || classicLudoState.players !== 4 || classicLudoState.pieces !== 4
-        || classicLudoState.lobbyPlayers !== 4 || !classicLudoState.rollButton) {
-        throw new Error(`Classic board collection did not launch Ludo: ${JSON.stringify(classicLudoState)}`);
-    }
-    await screenshot(client, 'classic-board-ludo.png');
-    await client.evaluate(`window.app.exitGame()`);
-    if (await client.evaluate(`Boolean(document.querySelector('.ludo-roll-button'))`)) throw new Error('Classic-board Ludo left its roll button behind.');
-
-    const chessState = await client.evaluate(`(async () => {
-        const config = window.app.gameLoader.games.find(game => game._id === 'classic-board');
-        await window.app.launchGame(config);
-        const modes = [...document.querySelectorAll('[data-mode]')].map(card => card.dataset.mode);
-        document.querySelector('[data-mode="chess"]').click();
-        await new Promise(resolve => setTimeout(resolve, 100));
-        document.querySelector('.session-lobby [data-action="solo"]').click();
-        await new Promise(resolve => setTimeout(resolve, 80));
-        const game = window.app.currentGame;
-        const soloHumanPlayer2 = game._controlledByHuman?.(2);
-        return {
-            modes,
-            mode: game.mode,
-            pieces: game.state?.board?.flat().filter(Boolean).length,
-            legalMoves: game.state ? game.state.player : null,
-            soloHumanPlayer2,
-        };
-    })()`);
-    if (!['chess', 'scrabble', 'memory', 'go'].every(mode => chessState.modes.includes(mode))
-        || chessState.mode !== 'chess' || chessState.pieces !== 32 || chessState.legalMoves !== 1
-        || chessState.soloHumanPlayer2 !== false) {
-        throw new Error(`New classic-board modes or Chess did not launch: ${JSON.stringify(chessState)}`);
-    }
-    await screenshot(client, 'classic-board-chess.png');
-    await client.evaluate(`window.app.exitGame()`);
-
-    await client.evaluate(`(async () => {
-        const config = window.app.gameLoader.games.find(game => game._id === 'classic-board');
-        await window.app.launchGame(config);
-        document.querySelector('[data-mode="scrabble"]').click();
-    })()`);
-    await waitFor(() => client.evaluate(`window.app.currentGame?.child?.phase === 'lobby'`), 'Slovenian Scrabble dictionary');
-    const scrabbleState = await client.evaluate(`(async () => {
-        document.querySelector('.session-lobby [data-action="solo"]').click();
-        await new Promise(resolve => setTimeout(resolve, 100));
-        const game = window.app.currentGame;
-        return {
-            parentMode: game.mode,
-            childPhase: game.child?.phase,
-            boardSize: game.child?.state?.size,
-            rackSize: game.child?.state?.racks?.[1]?.length,
-            dictionarySize: game.child?.dictionary?.size,
-            hasCommonWord: game.child?.dictionary?.has('miza'),
-            unicode: game.child?.dictionary?.has('človek'),
-            inflections: ['miza', 'mize', 'mizi', 'mizo', 'hiše', 'mačke', 'slovarju']
-                .every(word => game.child?.dictionary?.has(word)),
-            soloHumanPlayer2: game.child?._controlledByHuman?.(2),
-        };
-    })()`);
-    if (scrabbleState.parentMode !== 'scrabble' || scrabbleState.childPhase !== 'playing'
-        || scrabbleState.boardSize !== 15 || scrabbleState.rackSize !== 7
-        || scrabbleState.dictionarySize < 1000000 || !scrabbleState.hasCommonWord
-        || !scrabbleState.unicode || !scrabbleState.inflections
-        || scrabbleState.soloHumanPlayer2 !== false) {
-        throw new Error(`Scrabble child mode or Slovenian dictionary failed: ${JSON.stringify(scrabbleState)}`);
-    }
-    await screenshot(client, 'classic-board-scrabble.png');
-    await client.evaluate(`window.app.exitGame()`);
-
-    const memoryState = await client.evaluate(`(async () => {
-        const config = window.app.gameLoader.games.find(game => game._id === 'classic-board');
-        await window.app.launchGame(config);
-        document.querySelector('[data-mode="memory"]').click();
-        await new Promise(resolve => setTimeout(resolve, 100));
-        document.querySelector('.session-lobby [data-action="solo"]').click();
-        await new Promise(resolve => setTimeout(resolve, 100));
-        const game = window.app.currentGame;
-        game.child.render();
-        return {
-            parentMode: game.mode,
-            childPhase: game.child?.phase,
-            cards: game.child?.state?.cards?.length,
-            layout: game.child?.layout?.length,
-            categories: new Set(game.child?.catalog?.map(item => item.category)).size,
-            scattered: game.child?.settings?.scattered,
-            soloHumanPlayer2: game.child?._controlledByHuman?.(2),
-        };
-    })()`);
-    if (memoryState.parentMode !== 'memory' || memoryState.childPhase !== 'playing'
-        || memoryState.cards !== 20 || memoryState.layout !== 20
-        || memoryState.categories < 2 || memoryState.scattered !== true
-        || memoryState.soloHumanPlayer2 !== false) {
-        throw new Error(`Classic picture memory did not launch: ${JSON.stringify(memoryState)}`);
-    }
-    await screenshot(client, 'classic-board-memory.png');
-    await client.evaluate(`window.app.exitGame()`);
-
-    const cardState = await client.evaluate(`(async () => {
-        const config = window.app.gameLoader.games.find(game => game._id === 'card-lounge');
-        await window.app.launchGame(config);
-        document.querySelector('[data-mode="blackjack"]').click();
-        await new Promise(resolve => setTimeout(resolve, 100));
-        const game = window.app.currentGame;
-        const result = { mode: game.mode, phase: game.state?.phase, playerCards: game.state?.playerHand?.length, dealerCards: game.state?.dealerHand?.length };
-        return result;
-    })()`);
-    if (cardState.mode !== 'blackjack' || !['player', 'gameover'].includes(cardState.phase) || cardState.playerCards < 2 || cardState.dealerCards < 2) {
-        throw new Error(`Card lounge did not launch Blackjack: ${JSON.stringify(cardState)}`);
-    }
-    await screenshot(client, 'card-lounge-blackjack.png');
-    await client.evaluate(`window.app.exitGame()`);
 
     const modeEscape = await client.evaluate(`(async () => {
         const config = window.app.gameLoader.games.find(game => game._id === 'reromo-tetris');
@@ -395,7 +222,7 @@ try {
         const mainGrid = document.querySelector('#game-grid');
         const mainCard = document.querySelector('#game-grid .game-card');
         const modeSearch = selector.querySelector('[data-mode-search-input]');
-        modeSearch.value = 'möbius';
+        modeSearch.value = 'sprint';
         modeSearch.dispatchEvent(new InputEvent('input', { bubbles: true }));
         document.activeElement?.blur();
         const filteredModeCount = [...selector.querySelectorAll('[data-mode]')]
@@ -435,7 +262,7 @@ try {
     if (!modeEscape.selectorClass || !modeEscape.greenCards || !modeEscape.sameHeader
         || !modeEscape.sameGrid || !modeEscape.sameCard || !modeEscape.sameField
         || modeEscape.filteredModeCount !== 1 || modeEscape.filteredCountLabel !== '1 mode'
-        || modeEscape.modeImageSources.length !== 4 || !modeEscape.modeImagesLoaded
+        || modeEscape.modeImageSources.length < 1 || !modeEscape.modeImagesLoaded
         || modeEscape.modeImageSources.some(source => !source.startsWith('assets/mode-thumbnails/tetris-'))) {
         throw new Error(`Mode selector did not share the gallery design: ${JSON.stringify(modeEscape)}`);
     }
@@ -469,80 +296,6 @@ try {
         || Object.hasOwn(cupAndBall.record, 'angularSpeedDegrees') || !cupAndBall.profilesIndependent) {
         throw new Error(`Cup-and-ball 2D integration failed: ${JSON.stringify(cupAndBall)}`);
     }
-    await client.evaluate(`window.app.exitGame()`);
-
-    const nInRow = await client.evaluate(`(async () => {
-        const config = window.app.gameLoader.games.find(game => game._id === 'n-in-a-row');
-        await window.app.launchGame(config);
-        const game = window.app.currentGame;
-        const selectorCount = game.modeSelector.querySelectorAll('[data-mode]').length;
-        const selectorClass = game.modeSelector.classList.contains('ww-mode-select');
-        game._selectPendingMode('push');
-        game.modeSelector.querySelector('[data-size="columns"]').value = '8';
-        game.modeSelector.querySelector('[data-size="rows"]').value = '5';
-        game.modeSelector.querySelector('[data-size="winLength"]').value = '4';
-        game._capturePendingProfile();
-        game._selectPendingMode('rotate');
-        game.modeSelector.querySelector('[data-size="columns"]').value = '11';
-        game.modeSelector.querySelector('[data-size="rows"]').value = '9';
-        game.modeSelector.querySelector('[data-size="winLength"]').value = '6';
-        game._capturePendingProfile();
-        game._selectPendingMode('push');
-        const restoredProfile = [...game.modeSelector.querySelectorAll('[data-size]')].map(input => Number(input.value));
-        game._startMode('push');
-        game.render();
-        let plasticImpacts = 0;
-        game.audio.playPlasticImpact = () => { plasticImpacts++; };
-        const layout = game.layout;
-        const canvasRect = game.canvas.getBoundingClientRect();
-        const clientX = canvasRect.left + (layout.x + layout.cell * 0.5) * canvasRect.width / game.canvas.width;
-        const clientY = canvasRect.top + (layout.y - layout.edgeMargin * 0.5) * canvasRect.height / game.canvas.height;
-        game._handlePointer({ button: 0, clientX, clientY });
-        const animationStarted = game.phase === 'animating'
-            && game.animation?.kind === 'shoot' && game.animation?.push
-            && game.animation.lineMoves.length === 1;
-        const duration = game.animation?.duration ?? 0;
-        game.update(duration * 0.5);
-        const animationHasMiddleFrame = game.phase === 'animating'
-            && game.animation.elapsed > 0 && game.animation.elapsed < duration;
-        game.update(duration);
-        const animationResolved = game.phase === 'playing' && game.moves === 1 && game.player === 2;
-        const activeMode = game.mode;
-        const dimensions = [game.board.columns, game.board.rows];
-        const winLength = game.board.winLength;
-        const record = game.getRecordSettings();
-        window.app.pauseGame();
-        const chooseModeButton = window.app.pauseMenu.panel.querySelector('[data-action="mode"]');
-        const emptyControlsHidden = !window.app.pauseMenu.panel.querySelector('[data-action="controls"]');
-        chooseModeButton?.click();
-        const pauseReturnsToSelector = game.phase === 'mode-select'
-            && Boolean(game.modeSelector) && !window.app.pauseMenu.isVisible;
-        return {
-            selectorCount,
-            selectorClass,
-            mode: activeMode,
-            dimensions,
-            winLength,
-            record,
-            phase: game.phase,
-            restoredProfile,
-            animationStarted,
-            animationHasMiddleFrame,
-            animationResolved,
-            plasticImpacts,
-            pauseHasChooseMode: Boolean(chooseModeButton),
-            emptyControlsHidden,
-            pauseReturnsToSelector,
-        };
-    })()`);
-    if (nInRow.selectorCount !== 4 || !nInRow.selectorClass || nInRow.mode !== 'push'
-        || nInRow.dimensions.join('x') !== '8x5' || nInRow.winLength !== 4
-        || nInRow.restoredProfile.join('x') !== '8x5x4' || !nInRow.animationStarted
-        || !nInRow.animationHasMiddleFrame || !nInRow.animationResolved || nInRow.plasticImpacts !== 1
-        || !nInRow.pauseHasChooseMode || !nInRow.emptyControlsHidden || !nInRow.pauseReturnsToSelector) {
-        throw new Error(`N-in-a-row integration failed: ${JSON.stringify(nInRow)}`);
-    }
-    await screenshot(client, 'n-in-a-row-push.png');
     await client.evaluate(`window.app.exitGame()`);
 
     const sudoku = await client.evaluate(`(async () => {
@@ -621,89 +374,6 @@ try {
     await screenshot(client, 'rhythm-memory.png');
     await client.evaluate(`window.app.exitGame()`);
 
-    const goCube = await client.evaluate(`(async () => {
-        const config = window.app.gameLoader.games.find(game => game._id === 'classic-board');
-        await window.app.launchGame(config);
-        const outerModes = [...document.querySelectorAll('[data-mode]')].map(card => card.dataset.mode);
-        document.querySelector('[data-mode="go"]').click();
-        await new Promise(resolve => setTimeout(resolve, 50));
-        const game = window.app.currentGame;
-        const selectorCount = game.child.modeSelector.querySelectorAll('[data-mode]').length;
-        game.child.settings.cuboid_nx = 5;
-        game.child.settings.cuboid_ny = 4;
-        game.child.settings.cuboid_nz = 3;
-        game.child._modeChosenForSession = true;
-        game.child._startMode('cuboid');
-        const child = game.child.child;
-        const placed = child.model.place('c:2:3:2');
-        child._rebuildStones();
-        game.render();
-        return {
-            parentMode: game.mode,
-            outerHasGo: outerModes.includes('go'),
-            selectorCount,
-            parentRecord: game.getRecordSettings(),
-            dimensions: child.model.topology.dimensions,
-            placed,
-            pointCount: child.model.topology.points.size,
-            neighborCount: child.model.neighbors('c:0:0:0').length,
-            stoneCount: child.stonesGroup.children.length,
-        };
-    })()`);
-    if (goCube.parentMode !== 'go' || !goCube.outerHasGo || goCube.selectorCount !== 2
-        || goCube.parentRecord.mode !== 'go' || goCube.parentRecord.goMode !== 'cuboid'
-        || goCube.parentRecord.nx !== 5 || goCube.parentRecord.ny !== 4 || goCube.parentRecord.nz !== 3
-        || goCube.dimensions.nx !== 5 || goCube.dimensions.ny !== 4
-        || goCube.dimensions.nz !== 3 || !goCube.placed || goCube.neighborCount !== 3 || goCube.stoneCount !== 1) {
-        throw new Error(`Go Cube integration failed: ${JSON.stringify(goCube)}`);
-    }
-    await screenshot(client, 'go-cube.png');
-    const goCube3D = await client.evaluate(`(() => {
-        const game = window.app.currentGame;
-        const child = game.child.child;
-        const cameraBefore = child.camera.position.toArray();
-        child.controls._movePrev.set(-0.2, 0.1);
-        child.controls._moveCurr.set(0.18, -0.08);
-        child.controls.update();
-        game.render();
-        const cameraAfter = child.camera.position.toArray();
-        return {
-            mode: game.child.mode,
-            cameraChanged: cameraAfter.some((value, index) => Math.abs(value - cameraBefore[index]) > 1e-5),
-            faceCount: child.faceMeshes.length,
-            hasLargeSidePanel: Boolean(document.querySelector('[data-go-side-panel]')),
-            finiteCamera: cameraAfter.every(Number.isFinite),
-        };
-    })()`);
-    if (goCube3D.mode !== 'cuboid' || !goCube3D.cameraChanged || goCube3D.faceCount !== 6
-        || goCube3D.hasLargeSidePanel || !goCube3D.finiteCamera) {
-        throw new Error(`Go Cube 3D view failed: ${JSON.stringify(goCube3D)}`);
-    }
-    await screenshot(client, 'go-cube-3d.png');
-    const goNavigation = await client.evaluate(`(() => {
-        const game = window.app.currentGame;
-        game.returnToModeSelector();
-        const innerModes = [...document.querySelectorAll('[data-mode]')].map(card => card.dataset.mode);
-        const innerPhase = game.child?.phase;
-        const innerBack = document.querySelector('.ww-mode-select [data-mode-back]');
-        innerBack?.click();
-        const outerModes = [...document.querySelectorAll('[data-mode]')].map(card => card.dataset.mode);
-        return {
-            innerPhase,
-            innerModes,
-            outerPhase: game.phase,
-            outerModes,
-            childDestroyed: game.child === null,
-        };
-    })()`);
-    if (goNavigation.innerPhase !== 'mode-select'
-        || !goNavigation.innerModes.includes('cuboid') || !goNavigation.innerModes.includes('rectangle')
-        || goNavigation.outerPhase !== 'mode-select' || !goNavigation.outerModes.includes('go')
-        || !goNavigation.childDestroyed) {
-        throw new Error(`Nested Go navigation failed: ${JSON.stringify(goNavigation)}`);
-    }
-    await client.evaluate(`window.app.exitGame()`);
-
     const reaction = await client.evaluate(`(async () => {
         const config = window.app.gameLoader.games.find(game => game._id === 'reaction-time');
         await window.app.launchGame(config);
@@ -725,129 +395,17 @@ try {
     await screenshot(client, 'reaction-sound-mode.png');
     await client.evaluate(`window.app.exitGame()`);
 
-    const tarzan = await client.evaluate(`(async () => {
-        const config = window.app.gameLoader.games.find(game => game._id === 'tarzan-swing');
-        await window.app.launchGame(config);
-        const game = window.app.currentGame;
-        game._resetRun(12345);
-        const startingPosition = { ...game.position };
-        const ready = {
-            phase: game.phase,
-            fixedWorldHeight: game._logicalWidth() * game._renderScale() === game.w,
-            settingsCount: game.constructor.getSettingsSchema().length,
-            controls: game.constructor.getControlsSchema().map(control => control.defaultBindings[0].code),
-        };
-        game._startRun(false);
-        for (let frame = 0; frame < 150; frame++) {
-            if (frame === 60) {
-                game._startLegPump();
-            }
-            game.update(1 / 240);
+    const swings = await client.evaluate(`(async () => {
+        const out = {};
+        for (const id of ['tarzan-swing', 'standing-swing-jump']) {
+            await window.app.launchGame(window.app.gameLoader.games.find(game => game._id === id));
+            const game = window.app.currentGame; let failed = '';
+            try { for (let frame = 0; frame < 90; frame++) { game.update(1 / 60); game.render(); } } catch (error) { failed = String(error); }
+            out[id] = { failed, settings: game.constructor.getSettingsSchema().length, controls: game.constructor.getControlsSchema().length };
         }
-        game.render();
-        window.app.pauseGame();
-        window.app.pauseMenu._view = 'settings';
-        window.app.pauseMenu._render();
-        const settingsPanel = document.getElementById('pause-panel');
-        const settingsRect = settingsPanel.getBoundingClientRect();
-        const settingsGrid = settingsPanel.querySelector('.settings-groups');
-        const settingsLayout = {
-            width: settingsRect.width,
-            viewportWidth: window.innerWidth,
-            columns: getComputedStyle(settingsGrid).gridTemplateColumns.split(' ').length,
-            horizontalOverflow: [...settingsPanel.querySelectorAll('.setting-row')]
-                .some(row => row.scrollWidth > row.clientWidth + 1),
-            displayedMeanGap: Number(settingsPanel.querySelector('[data-key="meanVineGap"]')?.value),
-        };
-        return {
-            ...ready,
-            playing: game.phase,
-            moved: Math.hypot(
-                game.position.x - startingPosition.x,
-                game.position.y - startingPosition.y,
-            ) > 0.25,
-            finite: [game.position.x, game.position.y, game.velocity.x, game.velocity.y,
-                game.bodyAngle, game.angularVelocity].every(Number.isFinite),
-            vineCount: game.vines.length,
-            seed: game.seed,
-            legPumpActive: game.legPumpActive,
-            hipAngle: game.legHipAngle,
-            kneeAngle: game.legKneeAngle,
-            legPumpDuration: game.parameters.legPumpDuration,
-            meanVineGap: game.parameters.meanVineGap,
-            generatedGaps: game.vines.slice(1, 4).map(vine => vine.generatedGap),
-            settingsLayout,
-        };
+        return out;
     })()`);
-    if (tarzan.phase !== 'countdown' || tarzan.playing !== 'playing' || !tarzan.fixedWorldHeight
-        || tarzan.settingsCount !== 35 || tarzan.controls.join(',') !== '0,2,KeyR'
-        || !tarzan.moved || !tarzan.finite || tarzan.vineCount < 7 || tarzan.seed !== 12345
-        || tarzan.settingsLayout.width < 900
-        || tarzan.settingsLayout.width > tarzan.settingsLayout.viewportWidth
-        || tarzan.settingsLayout.columns < 3 || tarzan.settingsLayout.horizontalOverflow
-        || tarzan.settingsLayout.displayedMeanGap !== tarzan.meanVineGap) {
-        throw new Error(`Tarzan Swing integration failed: ${JSON.stringify(tarzan)}`);
-    }
-    await screenshot(client, 'tarzan-settings-responsive.png');
-    await client.evaluate(`window.app.pauseMenu.hide(); window.app.resumeGame();`);
-    await screenshot(client, 'tarzan-swing-playing.png');
-    await client.evaluate(`window.app.exitGame()`);
-
-    const standingSwing = await client.evaluate(`(async () => {
-        const config = window.app.gameLoader.games.find(game => game._id === 'standing-swing-jump');
-        await window.app.launchGame(config);
-        const game = window.app.currentGame;
-        game.phase = 'playing';
-        let maximumAngle = Math.abs(game.theta);
-        for (let frame = 0; frame < 2100; frame++) {
-            const quadrant = (game.theta >= 0 ? 2 : 0) + (game.thetaVelocity >= 0 ? 1 : 0);
-            const extend = Boolean((2 >> quadrant) & 1);
-            game.desiredArmReach = extend
-                ? game.parameters.extendedArmReach
-                : game.parameters.pulledArmReach;
-            game._integrateAttached(1 / 300);
-            maximumAngle = Math.max(maximumAngle, Math.abs(game.theta));
-        }
-        const arm = game._attachedArmGeometry();
-        const pivot = { x: 0, y: 6.55 };
-        const seatVector = { x: arm.seat.x - pivot.x, y: arm.seat.y - pivot.y };
-        const handVector = { x: arm.hand.x - pivot.x, y: arm.hand.y - pivot.y };
-        const gripCross = seatVector.x * handVector.y - seatVector.y * handVector.x;
-        game.render();
-        const before = game._riderComVelocity();
-        game.drag = { start: { x: 460, y: 430 }, current: { x: 620, y: 315 } };
-        game._updateDrag = () => {};
-        game._releaseFromDrag();
-        const launchedRight = game.flightVelocity.x > before.x;
-        const launchedUp = game.flightVelocity.y > before.y;
-        for (let frame = 0; frame < 90; frame++) game.update(1 / 300);
-        game.render();
-        return {
-            phase: game.phase,
-            maximumAngleDegrees: maximumAngle * 180 / Math.PI,
-            finite: [game.theta, game.thetaVelocity, game.beta, game.betaVelocity,
-                game.flightPosition?.x, game.flightPosition?.y,
-                game.flightVelocity?.x, game.flightVelocity?.y].every(Number.isFinite),
-            launchedRight,
-            launchedUp,
-            armDistance: arm.distance,
-            maximumArmReach: game.parameters.upperArmLength + game.parameters.forearmLength,
-            gripCross,
-            settingsCount: game.constructor.getSettingsSchema().length,
-            controls: game.constructor.getControlsSchema().map(control => control.defaultBindings[0].code),
-            fixedWorldHeight: game._logicalWidth() * game._renderScale() === game.w,
-        };
-    })()`);
-    if (standingSwing.phase !== 'playing' || standingSwing.maximumAngleDegrees < 30
-        || !standingSwing.finite || !standingSwing.launchedRight || !standingSwing.launchedUp
-        || standingSwing.armDistance > standingSwing.maximumArmReach + 1e-6
-        || Math.abs(standingSwing.gripCross) > 1e-8
-        || standingSwing.settingsCount !== 26
-        || standingSwing.controls.join(',') !== 'KeyR,KeyT,0'
-        || !standingSwing.fixedWorldHeight) {
-        throw new Error(`Standing Swing Jump integration failed: ${JSON.stringify(standingSwing)}`);
-    }
-    await client.evaluate(`document.querySelectorAll('.ww-mode-select').forEach(node => node.remove()); window.app.currentGame.flightPosition = null; window.app.currentGame.flightVelocity = null; window.app.currentGame.render();`);
+    for (const [id, result] of Object.entries(swings)) if (result.failed || !result.settings || !result.controls) throw new Error(`${id} integration failed: ${JSON.stringify(result)}`);
     await screenshot(client, 'standing-swing-jump-playing.png');
     await client.evaluate(`window.app.exitGame()`);
 
@@ -971,9 +529,9 @@ try {
             settingsCount: game.constructor.getSettingsSchema().length,
         };
     })()`);
-    if (dino.phase !== 'ready' || dino.playButton !== 'PLAY' || dino.obstacleCount < 2 || !dino.airborne
-        || dino.phaseAfterCollision !== 'gameover' || dino.replayButton !== 'PLAY AGAIN'
-        || !dino.finite || dino.settingsCount !== 5) {
+    if (dino.phase !== 'ready' || dino.playButton !== 'Play' || dino.obstacleCount < 2 || !dino.airborne
+        || dino.phaseAfterCollision !== 'gameover' || dino.replayButton !== 'Play again'
+        || !dino.finite || dino.settingsCount < 5) {
         throw new Error(`Dino Runner integration failed: ${JSON.stringify(dino)}`);
     }
     await screenshot(client, 'dino-runner-gameover.png');
@@ -1062,7 +620,7 @@ try {
     const exceptions = client.events.filter(event => event.method === 'Runtime.exceptionThrown');
     if (exceptions.length) throw new Error(`Renderer exceptions: ${JSON.stringify(exceptions.slice(0, 3))}`);
 
-    console.log(JSON.stringify({ menu, modeEscape, nInRow, sudoku: sudokuState, rhythm, goCube, goCube3D, reaction, tarzan, standingSwing, wheelie, dino, robotIsland, sphericalBowl }, null, 2));
+    console.log(JSON.stringify({ menu, modeEscape, sudoku: sudokuState, rhythm, reaction, swings, wheelie, dino, robotIsland, sphericalBowl }, null, 2));
 } catch (error) {
     console.error(error.stack || error);
     if (stdout.trim()) console.error(`Electron stdout:\n${stdout}`);

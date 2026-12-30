@@ -1,4 +1,6 @@
 import { BaseGame } from '../../core/BaseGame.js';
+import { meadow } from '../../core/backdrop2d.js';
+import { SANS, SERIF, message, stats } from '../../core/scenery2d.js';
 import { requireFiniteNumber, requirePositiveNumber } from '../../core/SettingsValidation.js';
 
 // Gameplay always runs in this fixed logical space. Window resizing only
@@ -209,37 +211,9 @@ export default class FlappyBirdGame extends BaseGame {
 
         ctx.setTransform(1, 0, 0, 1, 0, 0);
         ctx.clearRect(0, 0, pixelWidth, pixelHeight);
+
+        this.scroll = (this.scroll || 0) + (this.phase === 'playing' ? Math.min(0.05, (performance.now() - (this.paintedAt ?? performance.now())) / 1000) * this.PIPE_SPEED * renderScale : 0); this.paintedAt = performance.now(); meadow(ctx, pixelWidth, pixelHeight, { x: this.scroll, t: performance.now() / 1000, ground: 0.93 });
         ctx.setTransform(renderScale, 0, 0, renderScale, 0, 0);
-
-        // Background gradient
-        const grad = ctx.createLinearGradient(0, 0, 0, h);
-        grad.addColorStop(0, '#5fcaff');
-        grad.addColorStop(0.65, '#b7edff');
-        grad.addColorStop(1, '#e6faff');
-        ctx.fillStyle = grad;
-        ctx.fillRect(0, 0, w, h);
-
-        // Soft distant clouds and a lively grass strip.
-        ctx.fillStyle = 'rgba(255,255,255,.78)';
-        for (const cloud of [[w * .14, 128, 28], [w * .72, 185, 35]]) {
-            const [x, y, r] = cloud;
-            ctx.beginPath();
-            ctx.arc(x, y, r, 0, Math.PI * 2);
-            ctx.arc(x + r, y + 5, r * .72, 0, Math.PI * 2);
-            ctx.arc(x - r, y + 8, r * .62, 0, Math.PI * 2);
-            ctx.fill();
-        }
-        const grass = ctx.createLinearGradient(0, h - 34, 0, h);
-        grass.addColorStop(0, '#67d947');
-        grass.addColorStop(1, '#23963a');
-        ctx.fillStyle = grass;
-        ctx.fillRect(0, h - 34, w, 34);
-        ctx.strokeStyle = '#237b34';
-        ctx.lineWidth = 3;
-        ctx.beginPath();
-        ctx.moveTo(0, h - 34);
-        ctx.lineTo(w, h - 34);
-        ctx.stroke();
 
         // Pipes
         for (const p of this.pipes) {
@@ -249,43 +223,11 @@ export default class FlappyBirdGame extends BaseGame {
         // Bird
         this._drawBird(ctx);
 
-        // Score
-        ctx.fillStyle = '#17384e';
-        ctx.font = 'bold 36px Inter, sans-serif';
-        ctx.textAlign = 'center';
-        ctx.textBaseline = 'top';
-        ctx.fillText(this.score.toString(), w / 2, 30);
-
-        ctx.fillStyle = 'rgba(23,56,78,.72)';
-        ctx.font = 'bold 14px Inter, sans-serif';
-        ctx.fillText(`Highscore: ${this.highScore}`, w / 2, 76);
-
-        // Overlay text
-        if (this.phase === 'ready') {
-            this._drawCenterText(ctx, 'Press SPACE to start', w / 2, h * 0.62, 15, 'rgba(23,56,78,.72)');
-        }
-
-        if (this.phase === 'dead') {
-            ctx.fillStyle = 'rgba(35,83,76,0.30)';
-            ctx.fillRect(0, 0, w, h);
-
-            ctx.fillStyle = '#c93d35';
-            ctx.font = 'bold 32px Inter, sans-serif';
-            ctx.textBaseline = 'middle';
-            ctx.fillText('GAME OVER', w / 2, h * 0.40);
-
-            ctx.fillStyle = '#17384e';
-            ctx.font = '20px Inter, sans-serif';
-            ctx.fillText(`Score: ${this.score}`, w / 2, h * 0.48);
-
-            ctx.font = '17px Inter, sans-serif';
-            ctx.fillStyle = '#8a5a00';
-            ctx.fillText(`Highscore: ${this.highScore}`, w / 2, h * 0.54);
-
-            this._drawCenterText(ctx, 'SPACE to retry', w / 2, h * 0.63, 13, 'rgba(23,56,78,.72)');
-        }
-
         ctx.setTransform(1, 0, 0, 1, 0, 0);
+        if (this.phase === 'playing') { ctx.font = `600 38px ${SERIF}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.lineWidth = 4; ctx.strokeStyle = 'rgba(40,22,8,.55)'; ctx.strokeText(this.score, pixelWidth / 2, 44); ctx.fillStyle = '#fff6df'; ctx.fillText(this.score, pixelWidth / 2, 44); }
+        stats(ctx, [['Score', this.score], ['Best', this.highScore]]);
+        if (this.phase === 'ready') message(ctx, pixelWidth, pixelHeight, 'Flappy Bird', ['Space or click flaps the wings.', 'Press Space to start.']);
+        if (this.phase === 'dead') message(ctx, pixelWidth, pixelHeight, `Score ${this.score}`, ['Press Space to try again.']);
     }
 
     _drawPipe(ctx, pipe, w, h) {
@@ -293,33 +235,8 @@ export default class FlappyBirdGame extends BaseGame {
         const topH = pipe.gapCenter - gap / 2;
         const botY = pipe.gapCenter + gap / 2;
 
-        // Pipe body
-        const pipeGrad = ctx.createLinearGradient(pipe.x, 0, pipe.x + this.PIPE_WIDTH, 0);
-        pipeGrad.addColorStop(0,   '#168d36');
-        pipeGrad.addColorStop(0.28, '#67df4d');
-        pipeGrad.addColorStop(0.64, '#35bd3d');
-        pipeGrad.addColorStop(1,   '#147b2e');
-        ctx.fillStyle = pipeGrad;
-
-        // Top pipe
-        ctx.fillRect(pipe.x, 0, this.PIPE_WIDTH, topH);
-        // Lip
-        ctx.fillStyle = '#52d847';
-        ctx.fillRect(pipe.x - 3, topH - 16, this.PIPE_WIDTH + 6, 16);
-        ctx.strokeStyle = '#176d2d';
-        ctx.lineWidth = 3;
-        ctx.strokeRect(pipe.x, 0, this.PIPE_WIDTH, Math.max(0, topH));
-        ctx.strokeRect(pipe.x - 3, topH - 16, this.PIPE_WIDTH + 6, 16);
-
-        // Bottom pipe
-        ctx.fillStyle = pipeGrad;
-        ctx.fillRect(pipe.x, botY, this.PIPE_WIDTH, h - botY);
-        // Lip
-        ctx.fillStyle = '#52d847';
-        ctx.fillRect(pipe.x - 3, botY, this.PIPE_WIDTH + 6, 16);
-        ctx.strokeStyle = '#176d2d';
-        ctx.strokeRect(pipe.x, botY, this.PIPE_WIDTH, Math.max(0, h - botY));
-        ctx.strokeRect(pipe.x - 3, botY, this.PIPE_WIDTH + 6, 16);
+        const x = pipe.x, W = this.PIPE_WIDTH, bark = ctx.createLinearGradient(x, 0, x + W, 0); bark.addColorStop(0, '#3f2512'); bark.addColorStop(0.25, '#a06c3a'); bark.addColorStop(0.42, '#c08a4e'); bark.addColorStop(0.7, '#7d4d26'); bark.addColorStop(1, '#341c0c');
+        for (const [y, tall, cut] of [[0, topH, topH], [botY, h - botY, botY]]) { if (tall <= 0) continue; ctx.fillStyle = bark; ctx.fillRect(x, y, W, tall); ctx.strokeStyle = 'rgba(40,20,8,.38)'; ctx.lineWidth = 1.1; for (let i = 0; i < 6; i++) { const u = x + W * (0.1 + i * 0.155); ctx.beginPath(); for (let q = 0; q <= tall; q += 22) ctx.lineTo(u + Math.sin((q + y) * 0.03 + i * 2.3) * 2.2, y + q); ctx.stroke(); } const band = ctx.createLinearGradient(x - 3, 0, x + W + 3, 0); band.addColorStop(0, '#5d3d10'); band.addColorStop(0.3, '#ffe9ac'); band.addColorStop(0.55, '#c99334'); band.addColorStop(1, '#4b2f0a'); const inner = cut === topH ? topH - 11 : botY; ctx.fillStyle = 'rgba(0,0,0,.25)'; ctx.fillRect(x, cut === topH ? inner - 3 : inner + 11, W, 3); ctx.fillStyle = band; ctx.beginPath(); ctx.roundRect(x - 3, inner, W + 6, 11, 3); ctx.fill(); }
     }
 
     _drawBird(ctx) {
@@ -327,38 +244,11 @@ export default class FlappyBirdGame extends BaseGame {
         ctx.translate(this.birdX, this.birdY);
         ctx.rotate(this.birdRot);
 
-        // Body
-        ctx.fillStyle = '#ffd93d';
-        ctx.beginPath();
-        ctx.ellipse(0, 0, this.BIRD_R + 2, this.BIRD_R, 0, 0, Math.PI * 2);
-        ctx.fill();
-
-        // Eye
-        ctx.fillStyle = '#ffffff';
-        ctx.beginPath();
-        ctx.arc(6, -4, 4, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.fillStyle = '#1a1a2e';
-        ctx.beginPath();
-        ctx.arc(7, -4, 2, 0, Math.PI * 2);
-        ctx.fill();
-
-        // Beak
-        ctx.fillStyle = '#ff6b35';
-        ctx.beginPath();
-        ctx.moveTo(this.BIRD_R + 2, -3);
-        ctx.lineTo(this.BIRD_R + 10, 0);
-        ctx.lineTo(this.BIRD_R + 2, 3);
-        ctx.closePath();
-        ctx.fill();
-
-        // Wing
-        ctx.fillStyle = '#f0c420';
-        ctx.beginPath();
-        const wingY = this.birdVel < 0 ? -6 : 4;
-        ctx.ellipse(-4, wingY, 8, 4, -0.3, 0, Math.PI * 2);
-        ctx.fill();
-
+        const r = this.BIRD_R, flap = this.phase === 'dead' ? 0.5 : Math.sin(performance.now() / (this.birdRot < 0 ? 45 : 110)), body = ctx.createRadialGradient(-r * 0.2, -r * 0.5, r * 0.1, 0, 0, r * 1.25); body.addColorStop(0, '#fff0a8'); body.addColorStop(0.55, '#f5bf37'); body.addColorStop(1, '#c97a18');
+        ctx.fillStyle = '#c97a18'; ctx.beginPath(); ctx.moveTo(-r * 0.8, -r * 0.1); ctx.lineTo(-r * 1.75, -r * 0.5); ctx.lineTo(-r * 1.5, 0); ctx.lineTo(-r * 1.7, r * 0.4); ctx.lineTo(-r * 0.7, r * 0.35); ctx.fill(); ctx.fillStyle = body; ctx.beginPath(); ctx.ellipse(0, 0, r + 2, r, 0, 0, Math.PI * 2); ctx.fill(); ctx.fillStyle = 'rgba(255,248,220,.7)'; ctx.beginPath(); ctx.ellipse(r * 0.15, r * 0.45, r * 0.65, r * 0.42, 0, 0, Math.PI * 2); ctx.fill();
+        ctx.save(); ctx.translate(-r * 0.2, -r * 0.05); ctx.rotate(flap * 0.55); ctx.fillStyle = '#d98d20'; ctx.beginPath(); ctx.moveTo(r * 0.4, 0); ctx.quadraticCurveTo(-r * 0.2, -r * 0.95 * (0.55 + 0.45 * -flap), -r * 1.25, -r * 0.15); ctx.quadraticCurveTo(-r * 0.4, r * 0.55, r * 0.4, 0); ctx.fill(); ctx.strokeStyle = 'rgba(110,60,8,.45)'; ctx.lineWidth = 0.9; for (const q of [0.35, 0.65]) { ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(-r * 1.1 * q - r * 0.2, -r * 0.22 + q * r * 0.3); ctx.stroke(); } ctx.restore();
+        ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(r * 0.5, -r * 0.33, r * 0.33, 0, Math.PI * 2); ctx.fill(); ctx.fillStyle = '#24160c'; ctx.beginPath(); ctx.arc(r * 0.6, -r * 0.31, r * 0.18, 0, Math.PI * 2); ctx.fill(); ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(r * 0.66, -r * 0.38, r * 0.06, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#ef7b2a'; ctx.beginPath(); ctx.moveTo(r * 0.92, -r * 0.22); ctx.quadraticCurveTo(r * 1.5, -r * 0.12, r * 1.72, r * 0.08); ctx.quadraticCurveTo(r * 1.3, r * 0.26, r * 0.9, r * 0.22); ctx.fill(); ctx.strokeStyle = '#a8480f'; ctx.lineWidth = 0.8; ctx.beginPath(); ctx.moveTo(r * 0.95, r * 0.02); ctx.lineTo(r * 1.66, r * 0.08); ctx.stroke();
         ctx.restore();
     }
 

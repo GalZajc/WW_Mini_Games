@@ -152,7 +152,7 @@ export function generateUniquePuzzle(rows, columns, minimumColors, maximumColors
     };
     remember();
     for (let proposal = 0; proposal < maximumProposals; proposal++) {
-        report(proposal / maximumProposals, 'Prepletanje in dokazovanje', {
+        report(proposal / maximumProposals, 'Weaving and proving a single solution', {
             proposal, accepted, colors: chain.paths.length, proofNodes,
         });
         const before = certified || chain.snapshot();

@@ -1,4 +1,6 @@
 import { BaseGame } from '../../core/BaseGame.js';
+import { desk } from '../../core/backdrop2d.js';
+import { SERIF } from '../../core/scenery2d.js';
 import { requireInteger } from '../../core/SettingsValidation.js';
 import { bindModeGallery, modeGalleryMarkup } from '../../components/ModeGallery.js';
 
@@ -319,14 +321,7 @@ export default class ReactionTimeGame extends BaseGame {
     /* ── Color / Sound rendering ─────────────────────────────── */
 
     _paintSky(ctx, w, h) {
-        const sky = ctx.createLinearGradient(0, 0, 0, h);
-        sky.addColorStop(0, '#65caf5');
-        sky.addColorStop(0.72, '#bdefff');
-        sky.addColorStop(1, '#e8fbff');
-        ctx.fillStyle = sky;
-        ctx.fillRect(0, 0, w, h);
-        ctx.fillStyle = '#4bc541';
-        ctx.fillRect(0, h * 0.9, w, h * 0.1);
+        desk(ctx, w, h);
     }
 
     _renderReaction() {
@@ -343,15 +338,15 @@ export default class ReactionTimeGame extends BaseGame {
             case 'waiting':
                 // Dark screen — wait
                 if (this.mode === 'color') {
-                    this.clear('#657a70');
+                    this.clear('#2a1a10');
                     ctx.fillStyle = 'rgba(255,255,255,0.72)';
                     ctx.font = '16px Inter, sans-serif';
                     ctx.fillText('Wait for it...', w / 2, h / 2);
                 } else {
                     this._paintSky(ctx, w, h);
-                    ctx.fillStyle = 'rgba(32,61,52,0.68)';
+                    ctx.fillStyle = 'rgba(244,228,196,0.68)';
                     ctx.font = '16px Inter, sans-serif';
-                    ctx.fillText('🔇  Wait for the beep...', w / 2, h / 2);
+                    ctx.fillText('Wait for the beep...', w / 2, h / 2);
                 }
                 this._drawAttemptIndicator(ctx, w, h);
                 break;
@@ -359,40 +354,40 @@ export default class ReactionTimeGame extends BaseGame {
             case 'stimulus':
                 if (this.mode === 'color') {
                     // Bright green flash
-                    this.clear('#55d548');
+                    this.clear('#7fc24b');
                     ctx.fillStyle = '#15311a';
-                    ctx.font = 'bold 28px Inter, sans-serif';
-                    ctx.fillText('CLICK NOW!', w / 2, h / 2);
+                    ctx.font = `600 28px ${SERIF}`;
+                    ctx.fillText('Click now', w / 2, h / 2);
                 } else {
                     // Sound mode deliberately keeps the exact same visual
                     // background, so the beep remains the only stimulus.
                     this._paintSky(ctx, w, h);
-                    ctx.fillStyle = 'rgba(32,61,52,0.68)';
+                    ctx.fillStyle = 'rgba(244,228,196,0.68)';
                     ctx.font = '16px Inter, sans-serif';
-                    ctx.fillText('🔇  Wait for the beep...', w / 2, h / 2);
+                    ctx.fillText('Wait for the beep...', w / 2, h / 2);
                     this._drawAttemptIndicator(ctx, w, h);
                 }
                 break;
 
             case 'result-flash':
                 this._paintSky(ctx, w, h);
-                ctx.fillStyle = '#237f35';
-                ctx.font = 'bold 48px Inter, sans-serif';
+                ctx.fillStyle = '#dcae5e';
+                ctx.font = `600 48px ${SERIF}`;
                 ctx.fillText(`${this._lastResult} ms`, w / 2, h * 0.42);
 
-                ctx.fillStyle = 'rgba(32,61,52,0.58)';
+                ctx.fillStyle = 'rgba(244,228,196,0.58)';
                 ctx.font = '13px Inter, sans-serif';
                 ctx.fillText(`Attempt ${this.attempt} / ${this.attempts}`, w / 2, h * 0.52);
                 this._drawAttemptIndicator(ctx, w, h);
                 break;
 
             case 'too-early':
-                this.clear('#ffd6c7');
-                ctx.fillStyle = '#b63232';
-                ctx.font = 'bold 24px Inter, sans-serif';
+                this.clear('#4a1710');
+                ctx.fillStyle = '#ffb39a';
+                ctx.font = `600 24px ${SERIF}`;
                 ctx.fillText('Too early!', w / 2, h * 0.42);
 
-                ctx.fillStyle = 'rgba(91,42,37,0.72)';
+                ctx.fillStyle = 'rgba(255,220,205,.75)';
                 ctx.font = '13px Inter, sans-serif';
                 ctx.fillText('Click to try again', w / 2, h * 0.52);
                 break;
@@ -406,11 +401,11 @@ export default class ReactionTimeGame extends BaseGame {
     _drawTitle(ctx, w, h) {
         const modeLabel = this.mode === 'color' ? 'Color Change' : 'Sound';
 
-        ctx.fillStyle = '#203d34';
-        ctx.font = 'bold 26px Inter, sans-serif';
-        ctx.fillText(`Reaction Time — ${modeLabel}`, w / 2, h * 0.35);
+        ctx.fillStyle = '#f4e4c4';
+        ctx.font = `600 26px ${SERIF}`;
+        ctx.fillText(`Reaction Time · ${modeLabel}`, w / 2, h * 0.35);
 
-        ctx.fillStyle = 'rgba(32,61,52,0.68)';
+        ctx.fillStyle = 'rgba(244,228,196,0.68)';
         ctx.font = '14px Inter, sans-serif';
         const desc = this.mode === 'color'
             ? 'Click when the screen turns green'
@@ -419,7 +414,7 @@ export default class ReactionTimeGame extends BaseGame {
         ctx.fillText(`${this.attempts} attempts`, w / 2, h * 0.48);
 
         const a = 0.3 + 0.2 * Math.sin(Date.now() / 400);
-        ctx.fillStyle = `rgba(35, 135, 49, ${a + 0.32})`;
+        ctx.fillStyle = `rgba(232, 186, 104, ${a + 0.32})`;
         ctx.font = '15px Inter, sans-serif';
         ctx.fillText('Click to start', w / 2, h * 0.58);
     }
@@ -435,11 +430,11 @@ export default class ReactionTimeGame extends BaseGame {
             ctx.beginPath();
             ctx.arc(startX + i * gap, y, dotR, 0, Math.PI * 2);
             if (i < this.attempt) {
-                ctx.fillStyle = '#238b32';
+                ctx.fillStyle = '#dcae5e';
             } else if (i === this.attempt) {
-                ctx.fillStyle = 'rgba(35,139,50,0.55)';
+                ctx.fillStyle = 'rgba(220,174,94,.5)';
             } else {
-                ctx.fillStyle = 'rgba(32,61,52,0.20)';
+                ctx.fillStyle = 'rgba(244,228,196,.2)';
             }
             ctx.fill();
         }
@@ -452,33 +447,33 @@ export default class ReactionTimeGame extends BaseGame {
         const best = Math.min(...this.results);
         const worst = Math.max(...this.results);
 
-        ctx.fillStyle = '#238b32';
-        ctx.font = 'bold 24px Inter, sans-serif';
+        ctx.fillStyle = '#dcae5e';
+        ctx.font = `600 24px ${SERIF}`;
         ctx.fillText('Results', w / 2, h * 0.20);
 
-        ctx.fillStyle = '#203d34';
-        ctx.font = 'bold 52px Inter, sans-serif';
+        ctx.fillStyle = '#f4e4c4';
+        ctx.font = `600 52px ${SERIF}`;
         ctx.fillText(`${avg} ms`, w / 2, h * 0.33);
 
-        ctx.fillStyle = 'rgba(32,61,52,0.68)';
+        ctx.fillStyle = 'rgba(244,228,196,0.68)';
         ctx.font = '13px Inter, sans-serif';
         ctx.fillText('average reaction time', w / 2, h * 0.40);
 
         // Individual results
         const rowY = h * 0.50;
-        ctx.font = '12px JetBrains Mono, monospace';
+        ctx.font = '12px Inter, sans-serif';
         for (let i = 0; i < this.results.length; i++) {
             const x = w / 2 + (i - (this.results.length - 1) / 2) * 60;
-            ctx.fillStyle = this.results[i] === best ? '#238b32' : 'rgba(32,61,52,0.68)';
+            ctx.fillStyle = this.results[i] === best ? '#dcae5e' : 'rgba(244,228,196,0.68)';
             ctx.fillText(`${this.results[i]}`, x, rowY);
         }
 
-        ctx.fillStyle = 'rgba(32,61,52,0.56)';
+        ctx.fillStyle = 'rgba(244,228,196,0.56)';
         ctx.font = '11px Inter, sans-serif';
         ctx.fillText(`Best: ${best} ms  •  Worst: ${worst} ms`, w / 2, h * 0.58);
 
         const a = 0.3 + 0.2 * Math.sin(Date.now() / 400);
-        ctx.fillStyle = `rgba(32,61,52,${a + 0.3})`;
+        ctx.fillStyle = `rgba(244,228,196,${a + 0.3})`;
         ctx.font = '13px Inter, sans-serif';
         ctx.fillText('Click to retry', w / 2, h * 0.70);
     }
@@ -502,7 +497,7 @@ export default class ReactionTimeGame extends BaseGame {
         const bobR = 18;
 
         // Draw rod
-        ctx.strokeStyle = '#4f5d55';
+        ctx.strokeStyle = '#dcae5e';
         ctx.lineWidth = 2;
         ctx.beginPath();
         ctx.moveTo(pivotX, pivotY);
@@ -510,15 +505,15 @@ export default class ReactionTimeGame extends BaseGame {
         ctx.stroke();
 
         // Draw pivot
-        ctx.fillStyle = '#5c6c62';
+        ctx.fillStyle = '#f0d294';
         ctx.beginPath();
         ctx.arc(pivotX, pivotY, 5, 0, Math.PI * 2);
         ctx.fill();
 
         // Draw bob
         const bobGrad = ctx.createRadialGradient(bobX - 4, bobY - 4, 2, bobX, bobY, bobR);
-        bobGrad.addColorStop(0, '#ff8b63');
-        bobGrad.addColorStop(1, '#c83d35');
+        bobGrad.addColorStop(0, '#ffe6a8');
+        bobGrad.addColorStop(1, '#9a6a24');
         ctx.fillStyle = bobGrad;
         ctx.beginPath();
         ctx.arc(bobX, bobY, bobR, 0, Math.PI * 2);
@@ -527,40 +522,40 @@ export default class ReactionTimeGame extends BaseGame {
         // Phase-specific UI
         switch (this.phase) {
             case 'intro':
-                ctx.fillStyle = '#203d34';
-                ctx.font = 'bold 22px Inter, sans-serif';
+                ctx.fillStyle = '#f4e4c4';
+                ctx.font = `600 22px ${SERIF}`;
                 ctx.fillText('Pendulum Timing', w / 2, h * 0.70);
 
-                ctx.fillStyle = 'rgba(32,61,52,0.68)';
+                ctx.fillStyle = 'rgba(244,228,196,0.68)';
                 ctx.font = '13px Inter, sans-serif';
                 ctx.fillText(`Time exactly ${this.swings} full swings`, w / 2, h * 0.76);
-                ctx.fillText('Click once to START, click again to STOP', w / 2, h * 0.80);
+                ctx.fillText('Click once to start and once more to stop', w / 2, h * 0.80);
 
                 const a = 0.3 + 0.2 * Math.sin(Date.now() / 400);
-                ctx.fillStyle = `rgba(35, 135, 49, ${a + 0.32})`;
+                ctx.fillStyle = `rgba(232, 186, 104, ${a + 0.32})`;
                 ctx.font = '15px Inter, sans-serif';
                 ctx.fillText('Click to begin', w / 2, h * 0.88);
                 break;
 
             case 'watching':
-                ctx.fillStyle = 'rgba(32,61,52,0.72)';
+                ctx.fillStyle = 'rgba(244,228,196,0.72)';
                 ctx.font = '15px Inter, sans-serif';
-                ctx.fillText('Watch the pendulum...  Click to START timing', w / 2, h * 0.82);
+                ctx.fillText('Watch the pendulum. Click to start timing', w / 2, h * 0.82);
 
-                ctx.fillStyle = 'rgba(32,61,52,0.52)';
+                ctx.fillStyle = 'rgba(244,228,196,0.52)';
                 ctx.font = '12px Inter, sans-serif';
                 ctx.fillText(`Target: ${this.swings} swings ≈ ${(this.pendActual).toFixed(1)}s`, w / 2, h * 0.87);
                 break;
 
             case 'timing': {
                 const elapsed = (performance.now() - this.pendStartT) / 1000;
-                ctx.fillStyle = '#ae5c16';
-                ctx.font = 'bold 32px JetBrains Mono, monospace';
+                ctx.fillStyle = '#f0c878';
+                ctx.font = `600 32px ${SERIF}`;
                 ctx.fillText(elapsed.toFixed(2) + 's', w / 2, h * 0.75);
 
-                ctx.fillStyle = 'rgba(32,61,52,0.68)';
+                ctx.fillStyle = 'rgba(244,228,196,0.68)';
                 ctx.font = '13px Inter, sans-serif';
-                ctx.fillText('⏱ Timing...  Click to STOP', w / 2, h * 0.83);
+                ctx.fillText('Timing. Click to stop', w / 2, h * 0.83);
                 break;
             }
 
@@ -569,20 +564,20 @@ export default class ReactionTimeGame extends BaseGame {
                 const actual   = this.pendActual.toFixed(3);
                 const errorMs  = Math.abs(this.pendMeasured - this.pendActual * 1000);
 
-                ctx.fillStyle = '#238b32';
-                ctx.font = 'bold 22px Inter, sans-serif';
+                ctx.fillStyle = '#dcae5e';
+                ctx.font = `600 22px ${SERIF}`;
                 ctx.fillText('Result', w / 2, h * 0.65);
 
-                ctx.fillStyle = '#203d34';
-                ctx.font = 'bold 36px JetBrains Mono, monospace';
+                ctx.fillStyle = '#f4e4c4';
+                ctx.font = `600 36px ${SERIF}`;
                 ctx.fillText(`${errorMs.toFixed(0)} ms error`, w / 2, h * 0.74);
 
-                ctx.fillStyle = 'rgba(32,61,52,0.68)';
-                ctx.font = '12px JetBrains Mono, monospace';
+                ctx.fillStyle = 'rgba(244,228,196,0.68)';
+                ctx.font = '12px Inter, sans-serif';
                 ctx.fillText(`Measured: ${measured}s   Actual: ${actual}s`, w / 2, h * 0.82);
 
                 const a = 0.3 + 0.2 * Math.sin(Date.now() / 400);
-                ctx.fillStyle = `rgba(32,61,52,${a + 0.3})`;
+                ctx.fillStyle = `rgba(244,228,196,${a + 0.3})`;
                 ctx.font = '13px Inter, sans-serif';
                 ctx.fillText('Click to retry', w / 2, h * 0.90);
                 break;

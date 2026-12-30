@@ -268,6 +268,84 @@ try {
     }
     await saveScreenshot(client, 'multi-lane-flappy-3d-8-lanes.png');
 
+    await client.evaluate(`window.app.exitGame()`);
+    const bulkhead = await client.evaluate(`(async () => {
+        await window.app.launchGame(window.app.gameLoader.games.find(game => game._id === 'bulkhead'));
+        const collection = window.app.currentGame, result = {};
+        for (const mode of ['grid3d', 'grid2d']) {
+            collection.returnToModeSelector();
+            collection.selectMode(mode);
+            const game = collection.child, x = game.flight.x, press = code => window.dispatchEvent(new KeyboardEvent('keydown', { code, key: code }));
+            press('ArrowRight');
+            game.update(1 / 60);
+            press('Space');
+            game.update(1 / 60);
+            game.render();
+            const records = collection.getRecordSettings();
+            result[mode] = { phase: game.phase, moved: game.flight.x - x, dashes: Boolean(game.flight.dashing), recordKeys: Object.keys(records) };
+        }
+        window.app.exitGame();
+        await window.app.launchGame(window.app.gameLoader.games.find(game => game._id === 'colloid-climb'));
+        const colloid = window.app.currentGame, menuLock = colloid.wantsPointerLockNow();
+        result.colloid = {};
+        for (const mode of ['free', 'microbe', 'crowd']) {
+            colloid.returnToModeSelector();
+            colloid.selectMode(mode);
+            const game = colloid.child, before = game.turn.clone();
+            game.turnY = 5000;
+            game.update(1 / 60);
+            game.render();
+            result.colloid[mode] = { phase: game.phase, particles: game.world.particles.length, pointerLock: colloid.wantsPointerLockNow() && !menuLock, turned: before.angleTo(game.turn), recordKeys: Object.keys(colloid.getRecordSettings()) };
+        }
+        window.app.exitGame();
+        await window.app.launchGame(window.app.gameLoader.games.find(game => game._id === 'ice-run'));
+        const ice = window.app.currentGame;
+        for (let i = 0; i < 2000 && !ice.perfect; i++) ice.update(1 / 60);
+        ice.eager = true;
+        ice.steering = () => { const s = ice.sled; return ice.perfect.U[Math.min(ice.track.length - 1, Math.floor(s.s))]; };
+        for (let i = 0; i < 20000 && !['done', 'out'].includes(ice.phase); i++) ice.update(1 / 240);
+        ice.render();
+        result.ice = { phase: ice.phase, behind: ice.behind, perfect: ice.perfect.time, recordKeys: Object.keys(ice.getRecordSettings()) };
+        window.app.exitGame();
+        await window.app.launchGame(window.app.gameLoader.games.find(game => game._id === 'cliff-bumpers'));
+        const cars = window.app.currentGame;
+        cars.pedals = () => ({ throttle: 1, steer: 0 });
+        let most = 0;
+        for (let i = 0; i < 1200 && cars.phase !== 'over'; i++) { cars.update(1 / 60); most = Math.max(most, cars.view.models.length); }
+        cars.render();
+        result.cars = { phase: cars.phase, most, seconds: cars.arena.time, recordKeys: Object.keys(cars.getRecordSettings()) };
+        cars.reset();
+        result.cars.again = cars.phase === 'ready' && cars.arena.time === 0;
+        // New settings restart the game on a canvas that still works.
+        window.app.restartGame({ ...cars.settings, radius: 20, cars: 4 });
+        result.cars.restarted = cars.arena.radius === 20 && cars.view.models.length === 4 && !cars.view.renderer.getContext().isContextLost() && cars.canvas === document.getElementById('game-canvas-3d');
+        // A coarser picture still fills the window.
+        cars.view.renderer.setPixelRatio(0.75);
+        const box = cars.canvas.getBoundingClientRect();
+        result.cars.fills = cars.canvas.width < window.innerWidth && Math.abs(box.width - window.innerWidth) < 1 && Math.abs(box.height - window.innerHeight) < 1;
+        return result;
+    })()`);
+    if (bulkhead.ice.phase !== 'done' || Math.abs(bulkhead.ice.behind) > 0.02 || !bulkhead.ice.recordKeys.includes('trackNumber') || bulkhead.ice.recordKeys.includes('sfxVolume')) {
+        throw new Error(`Ice Run state is invalid: ${JSON.stringify(bulkhead.ice)}`);
+    }
+    if (bulkhead.cars.phase !== 'over' || bulkhead.cars.most < 6 || !bulkhead.cars.again || !bulkhead.cars.restarted || !bulkhead.cars.fills || !bulkhead.cars.recordKeys.includes('radius') || bulkhead.cars.recordKeys.includes('camera')) {
+        throw new Error(`Cliff Bumpers state is invalid: ${JSON.stringify(bulkhead.cars)}`);
+    }
+    for (const mode of ['grid3d', 'grid2d']) {
+        const state = bulkhead[mode];
+        if (state.phase !== 'playing' || state.moved !== 1 || !state.dashes || state.recordKeys.includes('das')
+            || !['cols', 'startSpeed', 'acceleration', 'holdRepeat'].every(key => state.recordKeys.includes(key))) {
+            throw new Error(`Bulkhead state is invalid for ${mode}: ${JSON.stringify(state)}`);
+        }
+    }
+    for (const mode of ['free', 'microbe', 'crowd']) {
+        const state = bulkhead.colloid[mode];
+        if (state.phase !== 'ready' || state.particles < (mode === 'crowd' ? 200 : 300) || !state.pointerLock || !(state.turned > 1)
+            || !state.recordKeys.includes('visibility') || state.recordKeys.includes('mouseSens')) {
+            throw new Error(`Colloid Climb state is invalid for ${mode}: ${JSON.stringify(state)}`);
+        }
+    }
+
     const exceptions = client.events.filter(event => event.method === 'Runtime.exceptionThrown');
     if (exceptions.length) throw new Error(`Renderer exceptions: ${JSON.stringify(exceptions.slice(0, 3))}`);
 

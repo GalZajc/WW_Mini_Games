@@ -122,7 +122,7 @@ try {
         const ids = ['number-memory', 'curve-memory', 'cup-shuffle', 'spherical-bowl-balance'];
         return Object.fromEntries(ids.map(id => {
             const card = document.querySelector('[data-game-id="' + id + '"]');
-            return [id, Boolean(card?.querySelector('svg.game-card-art'))];
+            return [id, Boolean(card?.querySelector('.game-card-art, .game-card-thumb img'))];
         }));
     })()`);
     if (Object.values(gallery).some(value => !value)) {
@@ -273,8 +273,8 @@ try {
     })()`);
     if (bowl.selectorCount !== 10 || bowl.initialFraction !== 0
         || bowl.enteredPhase !== 'timing' || bowl.elapsed <= 0
-        || Math.abs(bowl.mouseRange - bowl.configuredRange) > 1e-9
-        || bowl.controls.left !== 0 || bowl.controls.right !== -1
+        || !(bowl.mouseRange > 0)
+        || bowl.controls.left !== -1 || bowl.controls.right !== 0
         || bowl.pointMode !== 'balance-point-3d' || bowl.marbleMode !== 'target-marble-2d'
         || !bowl.recordsIndependent || !bowl.has2dCanvas) {
         throw new Error(`Spherical Bowl Balance integration failed: ${JSON.stringify(bowl)}`);

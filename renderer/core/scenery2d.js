@@ -1,0 +1,23 @@
+/** Painted parallax layers for 2D games. Every layer is drawn once and then only copied. */
+export const seeded = seed => { let s = seed >>> 0; return () => { s = (s + 0x6D2B79F5) >>> 0; let t = s; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; };
+export const mixColour = (a, b, t) => { const p = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16)), x = p(a), y = p(b); return `#${x.map((v, i) => Math.round(v + (y[i] - v) * t).toString(16).padStart(2, '0')).join('')}`; };
+export function sheet(w, h, paint) { const c = document.createElement('canvas'); c.width = Math.max(1, Math.round(w)); c.height = Math.max(1, Math.round(h)); paint(c.getContext('2d'), c.width, c.height); return c; }
+/** Draws twice around the edges, so that the layer repeats without a seam. */
+export function wrapped(c, w, x, r, draw) { for (const o of [0, -w, w]) if (x + o + r > 0 && x + o - r < w) { c.save(); c.translate(x + o, 0); draw(); c.restore(); } }
+/** Leafy mass of many small ellipses, lighter towards the light at the upper left. */
+export function foliage(c, x, y, rx, ry, dark, light, random, count = 90, leaf = 0.16) {
+    for (let i = 0; i < count; i++) { const a = random() * 6.283, q = Math.sqrt(random()), px = x + Math.cos(a) * rx * q, py = y + Math.sin(a) * ry * q, t = Math.max(0, Math.min(1, i / count * 0.55 - ((py - y) / ry + (px - x) / rx * 0.5) * 0.3 + random() * 0.18)), s = leaf * Math.min(rx, ry) * (0.7 + random() * 0.8); c.fillStyle = mixColour(dark, light, t); c.beginPath(); c.ellipse(px, py, s, s * 0.52, random() * 3.14, 0, 6.283); c.fill(); }
+}
+/** Tapering trunk with bark lines. */
+export function trunk(c, x, y0, y1, w, dark, light, random, lean = 0) {
+    const g = c.createLinearGradient(x - w / 2, 0, x + w / 2, 0); g.addColorStop(0, light); g.addColorStop(0.35, mixColour(light, dark, 0.45)); g.addColorStop(1, dark); c.fillStyle = g; c.beginPath(); c.moveTo(x - w * 0.42 + lean, y0); c.bezierCurveTo(x - w * 0.36 + lean * 0.6, y0 + (y1 - y0) * 0.5, x - w * 0.42, y1 - w * 0.9, x - w * 1.05, y1); c.lineTo(x + w * 1.05, y1); c.bezierCurveTo(x + w * 0.42, y1 - w * 0.9, x + w * 0.36 + lean * 0.6, y0 + (y1 - y0) * 0.5, x + w * 0.42 + lean, y0); c.fill();
+    c.strokeStyle = dark; c.globalAlpha *= 0.35; for (let i = 0; i < 7; i++) { const u = (i / 6 - 0.5) * 0.66 * w; c.lineWidth = w * (0.015 + random() * 0.03); c.beginPath(); c.moveTo(x + u + lean, y0); for (let k = 1; k <= 6; k++) c.lineTo(x + u * (k === 6 ? 1.7 : 1) + lean * (1 - k / 6) + (random() - 0.5) * w * 0.07, y0 + (y1 - y0) * k / 6); c.stroke(); } c.globalAlpha /= 0.35;
+}
+/** Repeats a layer; `shift` is its horizontal offset in pixels. */
+export function tile(c, layer, shift, width, y = 0) { const w = layer.width; let x = -(((shift % w) + w) % w); for (; x < width; x += w) c.drawImage(layer, Math.round(x), Math.round(y)); }
+export function glow(c, x, y, r, colour, alpha = 1) { const g = c.createRadialGradient(x, y, 0, x, y, r); g.addColorStop(0, colour); g.addColorStop(1, 'rgba(0,0,0,0)'); c.save(); c.globalCompositeOperation = 'lighter'; c.globalAlpha = alpha; c.fillStyle = g; c.fillRect(x - r, y - r, 2 * r, 2 * r); c.restore(); }
+/** Compact status and message plates in the common style of the menus. */
+export const SERIF = '"Palatino Linotype", Palatino, "Book Antiqua", Georgia, serif', SANS = 'Inter, "Segoe UI", sans-serif';
+export function plate(c, x, y, w, h, alpha = 0.6) { c.fillStyle = `rgba(24, 19, 14, ${alpha})`; c.strokeStyle = 'rgba(232, 200, 140, .42)'; c.lineWidth = 1; c.beginPath(); c.roundRect(x + 0.5, y + 0.5, w, h, 5); c.fill(); c.stroke(); }
+export function stats(c, rows, x = 12, y = 10) { c.save(); c.textBaseline = 'middle'; const w = 132, h = rows.length * 17 + 10; plate(c, x, y, w, h, 0.5); rows.forEach(([label, value], i) => { const t = y + 14 + i * 17; c.textAlign = 'left'; c.font = `10.5px ${SANS}`; c.fillStyle = '#d9c9aa'; c.fillText(label, x + 9, t); c.textAlign = 'right'; c.font = `600 11.5px ${SANS}`; c.fillStyle = '#fff6e2'; c.fillText(value, x + w - 9, t); }); c.restore(); }
+export function message(c, width, height, title, lines, at = 0.24) { c.save(); c.textAlign = 'center'; c.textBaseline = 'middle'; c.font = `11.5px ${SANS}`; const w = Math.max(230, ...lines.map(l => c.measureText(l).width + 40)), h = 44 + lines.length * 17, x = (width - w) / 2, y = height * at; plate(c, x, y, w, h, 0.74); c.font = `600 19px ${SERIF}`; c.fillStyle = '#fbe9c4'; c.fillText(title, width / 2, y + 23); c.font = `11.5px ${SANS}`; c.fillStyle = '#e6d8bd'; lines.forEach((l, i) => c.fillText(l, width / 2, y + 47 + i * 17)); c.restore(); }

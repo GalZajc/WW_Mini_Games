@@ -1,3 +1,5 @@
+import { desertLayers, inPixels, meadowLayers } from '../../core/backdrop2d.js';
+import { stats, tile } from '../../core/scenery2d.js';
 import { BaseGame } from '../../core/BaseGame.js';
 import { requireFiniteNumber, requirePositiveNumber } from '../../core/SettingsValidation.js';
 
@@ -459,115 +461,11 @@ export default class DinoRunnerGame extends BaseGame {
             }
         }
 
-        // Fluffy Stylized Clouds with Parallax
-        const cloudTint = nightFactor > 0.5
-            ? 'rgba(65, 55, 95, 0.45)'
-            : 'rgba(255, 255, 255, 0.72)';
-        const cloudShadow = nightFactor > 0.5
-            ? 'rgba(40, 32, 65, 0.4)'
-            : 'rgba(220, 235, 250, 0.65)';
-
-        for (let i = -1; i < 5; i++) {
-            const cx = ((i * 310 - this.distance * 7.5) % (width + 380)) + 60;
-            const cy = 80 + (i % 3) * 36;
-            const cw = 76 + (i % 2) * 24;
-
-            ctx.save();
-            ctx.translate(cx, cy);
-
-            // Cloud base shadow
-            ctx.fillStyle = cloudShadow;
-            ctx.beginPath();
-            ctx.roundRect(-cw / 2, 4, cw, 22, 11);
-            ctx.fill();
-
-            // Cloud body
-            ctx.fillStyle = cloudTint;
-            ctx.beginPath();
-            ctx.roundRect(-cw / 2, 0, cw, 20, 10);
-            ctx.arc(-cw * 0.2, -8, 16, 0, Math.PI * 2);
-            ctx.arc(cw * 0.15, -12, 20, 0, Math.PI * 2);
-            ctx.fill();
-
-            ctx.restore();
-        }
+        inPixels(ctx, (w, h, k) => { ctx.globalAlpha = 1 - 0.8 * Math.min(1, nightFactor); tile(ctx, meadowLayers(h).clouds, this.distance * 7.5 * k, w, 0); ctx.globalAlpha = 1; });
     }
 
     _drawParallaxScenery(ctx, width, nightFactor) {
-        const ground = MODEL.groundY;
-
-        // Far Mountains / Mesas (moves at 0.08x speed)
-        const farMountainColor = nightFactor > 0.5
-            ? lerpColor('#22183c', '#15102a', nightFactor)
-            : lerpColor('#c77b5a', '#6d3c52', nightFactor);
-        const farHighlight = nightFactor > 0.5
-            ? 'rgba(90, 70, 130, 0.2)'
-            : 'rgba(255, 210, 180, 0.35)';
-
-        ctx.fillStyle = farMountainColor;
-        const mesaStep = 240;
-        const mesaOffset = (this.distance * MODEL.pixelsPerMetre * 0.08) % mesaStep;
-
-        ctx.beginPath();
-        ctx.moveTo(-40, ground);
-        for (let mx = -mesaOffset - 40; mx < width + mesaStep + 40; mx += mesaStep) {
-            const mesaIndex = Math.floor((mx + this.distance * MODEL.pixelsPerMetre * 0.08) / mesaStep);
-            const peakH = 90 + Math.abs(Math.sin(mesaIndex * 3.7)) * 75;
-            const plateauW = 55 + Math.abs(Math.cos(mesaIndex * 2.1)) * 45;
-
-            ctx.lineTo(mx, ground - peakH * 0.5);
-            ctx.lineTo(mx + 35, ground - peakH);
-            ctx.lineTo(mx + 35 + plateauW, ground - peakH);
-            ctx.lineTo(mx + 70 + plateauW, ground - peakH * 0.4);
-            ctx.lineTo(mx + mesaStep, ground);
-        }
-        ctx.lineTo(width + 40, ground);
-        ctx.closePath();
-        ctx.fill();
-
-        // Midground Dunes & Prehistoric Flora (moves at 0.28x speed)
-        const duneColor = nightFactor > 0.5
-            ? lerpColor('#32224d', '#1f1533', nightFactor)
-            : lerpColor('#e5914c', '#7d3a4c', nightFactor);
-        const duneHighlight = nightFactor > 0.5
-            ? 'rgba(120, 95, 170, 0.25)'
-            : 'rgba(255, 230, 160, 0.45)';
-
-        const duneStep = 180;
-        const duneOffset = (this.distance * MODEL.pixelsPerMetre * 0.28) % duneStep;
-
-        ctx.fillStyle = duneColor;
-        ctx.beginPath();
-        ctx.moveTo(-30, ground);
-        for (let dx = -duneOffset - 30; dx < width + duneStep + 30; dx += duneStep) {
-            const duneIndex = Math.floor((dx + this.distance * MODEL.pixelsPerMetre * 0.28) / duneStep);
-            const duneH = 45 + Math.abs(Math.sin(duneIndex * 5.1)) * 40;
-
-            ctx.bezierCurveTo(
-                dx + 40, ground - duneH,
-                dx + 120, ground - duneH,
-                dx + duneStep, ground,
-            );
-        }
-        ctx.lineTo(width + 30, ground);
-        ctx.closePath();
-        ctx.fill();
-
-        // Dunes top highlight rim
-        ctx.strokeStyle = duneHighlight;
-        ctx.lineWidth = 2.5;
-        ctx.beginPath();
-        for (let dx = -duneOffset - 30; dx < width + duneStep + 30; dx += duneStep) {
-            const duneIndex = Math.floor((dx + this.distance * MODEL.pixelsPerMetre * 0.28) / duneStep);
-            const duneH = 45 + Math.abs(Math.sin(duneIndex * 5.1)) * 40;
-            ctx.moveTo(dx, ground);
-            ctx.bezierCurveTo(
-                dx + 40, ground - duneH,
-                dx + 120, ground - duneH,
-                dx + duneStep, ground,
-            );
-        }
-        ctx.stroke();
+        const run = this.distance * MODEL.pixelsPerMetre; inPixels(ctx, (w, h, k) => { const L = desertLayers(h, MODEL.groundY / MODEL.logicalHeight), night = Math.min(1, nightFactor); tile(ctx, L.far, run * 0.08 * k, w, 0); tile(ctx, L.near, run * 0.16 * k, w, 0); tile(ctx, L.dunes, run * 0.4 * k, w, 0); if (night > 0.02) { ctx.globalCompositeOperation = 'multiply'; ctx.fillStyle = `rgba(46,36,104,${night * 0.86})`; ctx.fillRect(0, h * 0.3, w, h * 0.7); ctx.globalCompositeOperation = 'source-over'; } });
     }
 
     _drawGround(ctx, width, nightFactor) {
@@ -1410,51 +1308,7 @@ export default class DinoRunnerGame extends BaseGame {
         // 5. Expressive Vibrant Dinosaur
         this._drawDinosaur(ctx, MODEL.dinosaurX * MODEL.pixelsPerMetre, MODEL.groundY, nightFactor);
 
-        // 6. Polished Arcade HUD Display
-        const hudBg = nightFactor > 0.5
-            ? 'rgba(18, 14, 34, 0.75)'
-            : 'rgba(255, 255, 255, 0.88)';
-        const hudBorder = nightFactor > 0.5
-            ? 'rgba(140, 110, 200, 0.35)'
-            : 'rgba(50, 168, 72, 0.35)';
-        const textMain = nightFactor > 0.5 ? '#f2f4f8' : '#1e3321';
-        const textGold = '#f59f00';
-
-        // Score Pill (Top-Right)
-        const currentScore = Math.floor(this.distance * 10).toString().padStart(5, '0');
-        const bestScore = Math.floor(this.bestDistance * 10).toString().padStart(5, '0');
-
-        ctx.fillStyle = hudBg;
-        ctx.beginPath();
-        ctx.roundRect(width - 240, 16, 222, 38, 12);
-        ctx.fill();
-        ctx.strokeStyle = hudBorder;
-        ctx.lineWidth = 1.8;
-        ctx.stroke();
-
-        ctx.textBaseline = 'middle';
-        ctx.font = '900 16px Inter, "Courier New", monospace, sans-serif';
-        ctx.fillStyle = textGold;
-        ctx.textAlign = 'left';
-        ctx.fillText(`HI ${bestScore}`, width - 226, 35);
-
-        ctx.fillStyle = textMain;
-        ctx.textAlign = 'right';
-        ctx.fillText(`${currentScore}`, width - 28, 35);
-
-        // Distance & Status Badge (Top-Left)
-        ctx.fillStyle = hudBg;
-        ctx.beginPath();
-        ctx.roundRect(18, 16, 120, 38, 12);
-        ctx.fill();
-        ctx.strokeStyle = hudBorder;
-        ctx.lineWidth = 1.8;
-        ctx.stroke();
-
-        ctx.textAlign = 'center';
-        ctx.font = '800 15px Inter, system-ui, sans-serif';
-        ctx.fillStyle = textMain;
-        ctx.fillText(`${this.distance.toFixed(1)} m`, 78, 35);
+        inPixels(ctx, () => stats(ctx, [['Distance', `${this.distance.toFixed(1)} m`], ['Best', `${this.bestDistance.toFixed(1)} m`]]));
 
         ctx.restore();
     }
@@ -1462,10 +1316,10 @@ export default class DinoRunnerGame extends BaseGame {
     _createPlayOverlay() {
         this.playOverlay = document.createElement('div');
         this.playOverlay.style.cssText = 'position:fixed;inset:0;z-index:8;display:grid;place-items:center;pointer-events:none;font-family:Inter,system-ui,sans-serif';
-        this.playOverlay.innerHTML = `<div style="min-width:360px;padding:22px 26px;text-align:center;border:3px solid #237c3a;border-radius:20px;background:rgba(249,255,246,.96);box-shadow:0 16px 40px rgba(22,72,43,.25);pointer-events:auto">
-            <div data-title style="font-size:32px;font-weight:950;color:#237b38"></div>
-            <div data-result style="margin:8px 0 14px;font-size:14px;font-weight:750;color:#4e6b61"></div>
-            <button data-play type="button" style="width:100%;padding:11px;border:2px solid #277632;border-radius:11px;background:linear-gradient(#67dd55,#30a837);color:#102712;font-weight:950;cursor:pointer"></button>
+        this.playOverlay.innerHTML = `<div style="min-width:170px;padding:16px 19px;text-align:center;border:1px solid rgba(220,174,94,.45);border-radius:7px;background:linear-gradient(180deg,rgba(52,33,20,.94),rgba(31,18,10,.95));box-shadow:0 8px 24px rgba(0,0,0,.38);pointer-events:auto">
+            <div data-title style="font-size:24px;font-weight:600;color:#dcae5e"></div>
+            <div data-result style="margin:8px 0 14px;font-size:14px;font-weight:750;color:rgba(240,223,189,.72)"></div>
+            <button data-play type="button" style="width:100%;padding:8px;border:1px solid #6d4517;border-radius:5px;background:linear-gradient(180deg,#e9c57c,#b9853a);color:#2c180c;font-weight:600;cursor:pointer"></button>
         </div>`;
         (this.canvas.parentElement || document.body).appendChild(this.playOverlay);
         this.playTitle = this.playOverlay.querySelector('[data-title]');
@@ -1488,11 +1342,11 @@ export default class DinoRunnerGame extends BaseGame {
         const visible = this.phase === 'ready' || this.phase === 'gameover';
         this.playOverlay.style.display = visible ? 'grid' : 'none';
         if (!visible) return;
-        this.playTitle.textContent = this.phase === 'gameover' ? 'GAME OVER' : 'DINO RUNNER';
+        this.playTitle.textContent = this.phase === 'gameover' ? 'Game over' : 'Dino Runner';
         this.playResult.textContent = this.phase === 'gameover'
             ? `${this.distance.toFixed(1)} m · best ${this.bestDistance.toFixed(1)} m`
-            : 'Jump with Space, W, Up arrow or left click. Duck / fast-drop with Down arrow or S.';
-        this.playButton.textContent = this.phase === 'gameover' ? 'PLAY AGAIN' : 'PLAY';
+            : 'Space, W, ↑ or a click jumps; S or ↓ ducks and drops faster.';
+        this.playButton.textContent = this.phase === 'gameover' ? 'Play again' : 'Play';
     }
 
     onPause() { if (this.playOverlay) this.playOverlay.style.visibility = 'hidden'; }

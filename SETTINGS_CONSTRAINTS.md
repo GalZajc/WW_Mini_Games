@@ -57,7 +57,7 @@ načinov so ločeni, zato napaka ali sprememba enega načina ne spreminja drugeg
 ### Cup and Ball (3D in 2D)
 
 `ropeLength`, `ballRadius` in `cupRadius` so strogo pozitivni, ker določajo
-  dolžine in trke. `gravity`, `ropeStiffness` in (v 2D) `angularSpeedDegrees`
+  dolžine in trke. `gravity` in (v 2D) `angularSpeedDegrees`
   so lahko nič, ne pa negativni. Ni fizičnega razloga za nekdanji zgornji meji
   teh parametrov; zelo velike vrednosti so dovoljene, če jih zmore časovni
   korak simulacije. V 2D je `cupRestitution` v [0,1]: 0 pomeni popolnoma
@@ -119,6 +119,70 @@ Vsi profili (Classic 2D, Hoop Glider 3D in Multi-Lane 3D) se preverjajo
   `ringRadiusRatio` mora biti večji od 1, sicer se ptica geometrijsko ne more
   prilegati skozi obroč. Radij, hitrost, razmika in razpon višine imajo enake
   pozitivne oziroma nenegativne pogoje kot zgoraj.
+
+### Bulkhead (3D tunel in 2D reka)
+
+Dolžine so v celicah. Mreža ima cela števila celic, skupaj vsaj dve; zgornje
+  meje ni. Začetna hitrost in debelina stene sta pozitivni, pospešek, DAS in
+  ARR nenegativni (ARR 0 pomeni takojšen premik do roba). Najmanjša razdalja
+  med stenama mora biti večja od 1, ker je kocka dolga eno celico in bi sicer
+  nikoli ne prišla iz luknje. `turbo` je najmanj 1, ker deli ARR. `dashTime` je
+  pozitiven, ker nastopa v imenovalcu: sunek traja T in ima dodan hribček višine
+  A = 2 D / T - (u + w), kjer je D pot do sredine luknje, u začetna hitrost in
+  w = sqrt(u² + 2 a D) hitrost, ki bi jo kocka tam imela tudi brez sunka. Če bi
+  bil A negativen (luknja je že preblizu), se sunek ne zgodi. Rekordi so ločeni
+  po mreži, začetni hitrosti, pospešku, razdaljah in debelini sten ter po tem,
+  ali je držanje tipke dovoljeno (v 2D še po vidni razdalji). DAS, ARR, turbo,
+  trajanje sunka, zvok in prikaz cilja rekordov ne ločijo.
+
+### Colloid Climb (Free Leap, Microbe in Crowd)
+
+Delec leti naravnost s stalno hitrostjo; spremeni se mu samo ob trku (in v
+  srku tik nad ustjem cevi). Ob trku se poleg prožnega odboja približa
+  povprečni hitrosti -`gradient` * y nad začetkom oziroma 0 pod njim, zato
+  povprečje z višino raste, a zaradi dolgih prostih poti ni natančno linearno.
+  Gostota je 1 / `spacing`³ / (1 + y / `thinning`). Razmik, višina redčenja,
+  polmeri, vidljivost, hitrost skoka in hoje so pozitivni; gradient in
+  naključna hitrost sta lahko nič. `visibility` je hkrati doseg skoka: kar se
+  vidi, se da doseči. Število delcev (2 (`visibility` + `maxRadius` + 2))³ /
+  `spacing`³ je omejeno na 9000, delci pa smejo zasesti največ 30 % prostornine,
+  ker sicer nimajo več prostora za gibanje. V načinu Microbe je najmanjši polmer
+  vsaj 1,2, ker mora imeti medvedek kje stati. Rekordi so ločeni po načinu in po
+  vseh teh vrednostih, ne pa po občutljivosti miške, zornem kotu in glasnosti.
+- Način Crowd nima toka, cevi in skokov. Delež prostornine, ki jo zasedajo
+  delci, raste kot 2^(t / `doubling`) do 40 %; `doubling` je pozitiven. Omejitev
+  9000 delcev velja za to končno gostoto. Rezultat je čas.
+
+### Ice Run
+
+Bob je točka, ki drsi po notranjosti cevi s polmerom 2,6 m; enačbe so na vrhu
+  `renderer/games/ice-run/physics.js`. Dolžina proge je 200–5000 m, naklon
+  2–25 %, sila v ovinkih 0,5–6 g, začetna hitrost in sila krmiljenja sta
+  pozitivni, trenje je nenegativno in manjše od 60 % naklona, ker se bob sicer
+  ustavi. `trackNumber` 0 pomeni vsakič novo progo, drugo število vedno isto.
+  Rezultat `behind` je zaostanek v sekundah za izračunano popolno vožnjo, manj je
+  bolje. Rekordi so ločeni po vseh nastavitvah razen glasnosti.
+
+### Cliff Bumpers
+
+Avti so togi pravokotniki z enako maso; pade tisti, ki ima sredino zunaj roba
+  in je na tleh. Polmer, dolžina, širina, hitrost, `friction` (koeficient
+  trenja gum), `thrust` (pospešek turba v m/s²), `tank` (sekunde turba iz polnega
+  rezervoarja), `refill` (sekunde za poln rezervoar) in `height` (višina leta) so
+  pozitivni, avtov je 2–24 (celo število, skupaj z igralcem), prožnost 0–1.
+  `skill` je spretnost nasprotnikov v prvi stopnji (1–10), `skillStep` njen
+  prirastek na stopnjo in je lahko nič; nad 10 se jim namesto tega hitreje polni
+  rezervoar. Nad 8,5 vozijo naučeni vozniki (`brain.js`, `minds.js`; učenje v `tools/cliff-drivers`): pri 9 z zakasnitvijo 0,1 s, pri 10 brez nje. Kdor pade, ker je napadel igralca in ga zgrešil (do 1,6 s po napadu), šteje kot igralčev. `bumps` ni več nastavitev igre (tla so vedno ravna), v pravilih pa ostaja: višina najvišje grbine ali globina najgloblje kotanje v m (0 so ravna
+  tla), rob je vedno raven; teren je v vsaki stopnji nov. Avti morajo stati v krogu na 56 % polmera, zato so prevelike ali
+  preštevilne kombinacije zavrnjene. Rezultat je stopnja plus delež nasprotnikov,
+  ki jih je v njej zbil igralec. Arene niso vse okrogle: `radius` (Arena Size) je
+  značilna velikost, vsaka arena ima ploščino kroga s tem polmerom (božična tovarna z 1,18-krat večjim), na vesoljski
+  postaji pa je to obroč s polovično širino 0,75 te velikosti. Gusarska ladja ima
+  trdne jambore in višjo krmo, na katero pride avto samo s poletom; podzemna ploščad
+  ima ob robu skupine trdnih kristalov, ki avte zadržijo. `scenery` določi
+  stalni kraj ali krajem pusti menjavo po stopnjah, stikalo `better`
+  (Better Graphics) spremeni samo videz. Rekordi so ločeni po vseh nastavitvah razen kamere,
+  grafike in glasnosti; stalni kraj ima svoje rekorde, ker ima svojo obliko.
 
 ### Go Cube
 
@@ -210,25 +274,18 @@ Podeduje pozitivne parametre obročev in hitrosti iz Hoop Gliderja. Največji ko
 
 ### Tarzan Swing
 
-Dolžine, masa, višine in vztrajnost so pozitivne; gravitacija, standardni
-  odkloni, dušenja, sile in hitrosti so nenegativni. `reachabilitySafety` je v
-  (0,1], saj je to faktor varnostnega ovoja dosega. Koti so končni.
+Hitrost igre, gravitacija, dolžina ovijalke, doseg prijema in razmiki so
+  strogo pozitivni; odboj, plezanje, zračni upor in raztros so nenegativni.
+  Razmiki so podani v odstotkih razdalje, ki jo pri danih nastavitvah preleti
+  dober zamah (`farthest` v `model.js`), zato gozd ostane prehoden tudi pri
+  spremenjeni gravitaciji ali dolžini ovijalk.
 
-Naključno ustvarjene razdalje in dolžine niso uporabniški vnosi, ki bi se nato
-  tiho spreminjali. Generator jih po vzorčenju omeji na varen ovojnico, ki jo
-  izračuna iz dosega rok in začetne energije. To je namerna varovalka za
-  obljubo igre, da je naslednja veja vedno dosegljiva; brez nje bi naključje
-  lahko ustvarilo fizično nerešljiv krog.
+### Swing Jump
 
-### Standing Swing Jump
-
-Masa, dolžine in hitrosti/časovni parametri, ki predstavljajo pozitivno
-  fizikalno količino, so strogo pozitivni; hitrost aktuacije rok je lahko tudi
-  nič (takrat so roke zamrznjene); gravitacija, dušenja in sile so lahko
-  nič. Delež višine ramen je v [0,1]. Dosegi roke morajo ležati med
-  `|L1-L2|` in `L1+L2`, kar je trikotniška neenakost za dve togi povezavi.
-  Simulacijski projekcijski korak vmesno numerično stanje vrne v ta doseg, ne
-  spreminja nastavitev.
+Gravitacija, dolžina vrvi, višina jezdeca in hitrost igre so pozitivne;
+  dušenja in odriv so nenegativni. Globina počepa je delež v (0,1). Zamah
+  nastane izključno iz dviga težišča na dnu in spusta v skrajnih legah.
+  Število zamahov 0 pomeni, da se lahko skoči kadarkoli.
 
 ### Wheelie Balance
 

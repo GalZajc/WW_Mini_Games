@@ -1,3 +1,4 @@
+import { lava } from '../../core/backdrop2d.js';
 import { BaseGame } from '../../core/BaseGame.js';
 import { requireFiniteNumber, requirePositiveNumber } from '../../core/SettingsValidation.js';
 
@@ -383,21 +384,21 @@ export default class MinimalLavaPathGame extends BaseGame {
             align-items: start;
             pointer-events: none;
             font-family: Inter, system-ui, sans-serif;
-            color: #29362f;
+            color:#f0dfbd;
         `;
 
         this.hud.innerHTML = `
-            <div style="justify-self:end; min-width:320px; max-width:360px; padding:14px 18px; border-radius:18px; border:2px solid #5d6b62; background:rgba(239,243,240,.94); box-shadow:0 12px 30px rgba(25,48,33,.22); text-align:right;">
-                <div style="font-size:12px; text-transform:uppercase; letter-spacing:0.12em; color:#c25829;">Distance Survived</div>
-                <div id="mini-score-value" style="margin-top:4px; font-size:42px; font-weight:900;">0.0 m</div>
-                <div id="mini-subtitle" style="margin-top:6px; font-size:13px; color:#536258;"></div>
-                <div id="mini-status-line" style="margin-top:6px; font-size:12px; color:#66756b;"></div>
+            <div style="justify-self:end; min-width:120px; max-width:300px; padding:7px 10px; border-radius:7px; border:1px solid rgba(220,174,94,.45); background:linear-gradient(180deg,rgba(52,33,20,.94),rgba(31,18,10,.95)); box-shadow:0 8px 24px rgba(0,0,0,.38); text-align:right;">
+                <div style="font-size:11px; color:rgba(240,223,189,.72);">Distance</div>
+                <div id="mini-score-value" style="margin-top:1px; font-size:18px; font-weight:600;">0.0 m</div>
+                <div id="mini-subtitle" style="display:none"></div>
+                <div id="mini-status-line" style="margin-top:3px; font-size:10px; color:rgba(240,223,189,.72);"></div>
             </div>
-            <div id="mini-dead-panel" style="display:none; position:fixed; inset:0; place-items:center; pointer-events:auto; background:rgba(72,55,43,.30);">
-                <div style="width:min(360px, calc(100vw - 32px)); padding:22px; border-radius:20px; background:#eff3f0; border:2px solid #5d6b62; box-shadow:0 24px 60px rgba(25,48,33,.28); text-align:center;">
-                    <div style="font-size:13px; letter-spacing:0.12em; text-transform:uppercase; color:#c25829;">Game Over</div>
-                    <div id="mini-dead-score" style="margin-top:10px; font-size:34px; font-weight:900;">0.0 m</div>
-                    <button id="mini-restart-button" type="button" style="margin-top:16px; width:100%; border:2px solid #277632; border-radius:12px; padding:11px 14px; background:#50c747; color:#153318; font-weight:800; cursor:pointer;">Restart Run</button>
+            <div id="mini-dead-panel" style="display:none; position:fixed; inset:0; place-items:center; pointer-events:auto; background:rgba(14,6,2,.42);">
+                <div style="width:min(360px, calc(100vw - 32px)); padding:16px; border-radius:7px; background:linear-gradient(180deg,rgba(52,33,20,.94),rgba(31,18,10,.95)); border:1px solid rgba(220,174,94,.45); box-shadow:0 8px 24px rgba(0,0,0,.38); text-align:center;">
+                    <div style="font-size:13px; letter-spacing:.01em;  color:#ff9a7a;">Game Over</div>
+                    <div id="mini-dead-score" style="margin-top:10px; font-size:25px; font-weight:600;">0.0 m</div>
+                    <button id="mini-restart-button" type="button" style="margin-top:16px; width:100%; border:1px solid #6d4517; border-radius:5px; padding:8px 10px; background:linear-gradient(180deg,#e9c57c,#b9853a); color:#2c180c; font-weight:600; cursor:pointer;">Restart Run</button>
                 </div>
             </div>
         `;
@@ -428,7 +429,7 @@ export default class MinimalLavaPathGame extends BaseGame {
 
         this.scoreValueEl.textContent = `${this.displayScore.toFixed(1)} m`;
         this.subtitleEl.textContent = `Path ${this.pathWidth.toFixed(0)} | Friction ${this.friction.toFixed(1)} | Stickiness ${this.stickiness.toFixed(1)} | Turns ${this.turnSharpness.toFixed(2)}`;
-        this.statusLineEl.textContent = `${this.mobile.isConnected ? 'Phone connected' : 'Keyboard / gamepad fallback'} | ${calibration.statusLabel}${this.localCalibration ? '' : ' (global default)'}`;
+        this.statusLineEl.textContent = `${this.mobile.isConnected ? 'Phone connected' : 'Keyboard or gamepad'} | ${calibration.statusLabel}${this.localCalibration ? '' : ' (global default)'}`;
         this.deadPanelEl.style.display = this.phase === 'dead' ? 'grid' : 'none';
         this.deadScoreEl.textContent = `${this.displayScore.toFixed(1)} m`;
     }
@@ -473,57 +474,7 @@ export default class MinimalLavaPathGame extends BaseGame {
         this.camera.y = lerp(this.camera.y, this.ballPos.y + this.cameraAhead, 1 - Math.exp(-dt * 5));
     }
 
-    _drawLava(ctx, timeSeconds) {
-        const base = ctx.createLinearGradient(0, 0, 0, this.h);
-        base.addColorStop(0, '#43100a');
-        base.addColorStop(0.52, '#7f1b0b');
-        base.addColorStop(1, '#2b0705');
-        ctx.fillStyle = base;
-        ctx.fillRect(0, 0, this.w, this.h);
-
-        // Slowly moving hot pools provide depth without the old horizontal
-        // stripe pattern. Positions are deterministic functions of time.
-        ctx.save();
-        ctx.globalCompositeOperation = 'screen';
-        for (let index = 0; index < 11; index++) {
-            const radius = 95 + (index % 4) * 34;
-            const x = ((index * 241 + timeSeconds * (13 + index * 0.7)) % (this.w + radius * 2)) - radius;
-            const y = ((index * 137 + Math.sin(timeSeconds * 0.31 + index) * 75) % (this.h + radius * 2)) - radius * 0.25;
-            const glow = ctx.createRadialGradient(x, y, radius * 0.08, x, y, radius);
-            glow.addColorStop(0, 'rgba(255,207,79,.30)');
-            glow.addColorStop(0.36, 'rgba(255,90,22,.22)');
-            glow.addColorStop(1, 'rgba(80,0,0,0)');
-            ctx.fillStyle = glow;
-            ctx.fillRect(x - radius, y - radius, radius * 2, radius * 2);
-        }
-        ctx.restore();
-
-        // Irregular dark crust seams with a narrow incandescent centre.
-        for (let vein = 0; vein < 10; vein++) {
-            const baseY = (vein + 0.5) * this.h / 10;
-            const trace = () => {
-                ctx.beginPath();
-                for (let x = -24; x <= this.w + 24; x += 24) {
-                    const y = baseY
-                        + Math.sin(x * 0.018 + vein * 1.73 + timeSeconds * 0.42) * (15 + vein % 3 * 5)
-                        + Math.sin(x * 0.006 - timeSeconds * 0.23 + vein) * 12;
-                    if (x === -24) ctx.moveTo(x, y);
-                    else ctx.lineTo(x, y);
-                }
-            };
-            trace();
-            ctx.strokeStyle = 'rgba(34,8,7,.72)';
-            ctx.lineWidth = 9 + (vein % 3) * 2;
-            ctx.stroke();
-            trace();
-            ctx.strokeStyle = 'rgba(255,112,28,.62)';
-            ctx.lineWidth = 2.2;
-            ctx.shadowColor = '#ff5b17';
-            ctx.shadowBlur = 9;
-            ctx.stroke();
-            ctx.shadowBlur = 0;
-        }
-    }
+    _drawLava(ctx, timeSeconds) { lava(ctx, this.w, this.h, { x: this.camera.x * 0.72, y: -this.camera.y * 0.72, t: timeSeconds }); }
 
     render() {
         const ctx = this.ctx;
@@ -535,54 +486,13 @@ export default class MinimalLavaPathGame extends BaseGame {
 
         this._drawLava(ctx, performance.now() / 1000);
 
-        ctx.save();
-        ctx.lineCap = 'round';
-        ctx.lineJoin = 'round';
-        this._tracePath(ctx, toScreenX, toScreenY);
-        ctx.strokeStyle = 'rgba(72, 60, 50, 0.90)';
-        ctx.lineWidth = (this.pathWidth + 16) * scale;
-        ctx.stroke();
-        ctx.restore();
+        ctx.save(); ctx.lineCap = ctx.lineJoin = 'round';
+        // A causeway of basalt with a worn, lighter middle and a glowing foot.
+        for (const [extra, colour, blur] of [[26, 'rgba(255,120,30,.55)', 24], [16, '#1c1412', 0], [6, '#59493f', 0], [0, '#8d7a68', 0]]) { this._tracePath(ctx, toScreenX, toScreenY); ctx.shadowBlur = blur; ctx.shadowColor = '#ff7a24'; ctx.strokeStyle = colour; ctx.lineWidth = (this.pathWidth + extra) * scale; ctx.stroke(); } ctx.shadowBlur = 0;
+        for (const [part, colour] of [[0.72, 'rgba(178,158,134,.5)'], [0.36, 'rgba(214,195,168,.45)']]) { this._tracePath(ctx, toScreenX, toScreenY); ctx.strokeStyle = colour; ctx.lineWidth = this.pathWidth * part * scale; ctx.stroke(); }
+        this._tracePath(ctx, toScreenX, toScreenY); ctx.lineCap = 'butt'; ctx.setLineDash([1.6, 46 * scale]); ctx.strokeStyle = 'rgba(40,26,18,.5)'; ctx.lineWidth = this.pathWidth * scale; ctx.stroke(); ctx.setLineDash([]); ctx.restore();
 
-        ctx.save();
-        ctx.lineCap = 'round';
-        ctx.lineJoin = 'round';
-        this._tracePath(ctx, toScreenX, toScreenY);
-        ctx.strokeStyle = '#d9d4cc';
-        ctx.lineWidth = this.pathWidth * scale;
-        ctx.shadowBlur = 18;
-        ctx.shadowColor = 'rgba(255, 247, 228, 0.18)';
-        ctx.stroke();
-        ctx.restore();
-
-        ctx.save();
-        ctx.lineCap = 'round';
-        ctx.lineJoin = 'round';
-        this._tracePath(ctx, toScreenX, toScreenY);
-        ctx.strokeStyle = 'rgba(248,245,238,0.78)';
-        ctx.lineWidth = Math.max(3, this.pathWidth * 0.18 * scale);
-        ctx.stroke();
-        ctx.restore();
-
-        const tiltIndicatorX = this.w - 90;
-        const tiltIndicatorY = this.h - 90;
-        ctx.fillStyle = 'rgba(255,255,255,0.08)';
-        ctx.beginPath();
-        ctx.arc(tiltIndicatorX, tiltIndicatorY, 42, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.strokeStyle = 'rgba(255,255,255,0.16)';
-        ctx.lineWidth = 2;
-        ctx.stroke();
-        ctx.fillStyle = '#f3efe5';
-        ctx.beginPath();
-        ctx.arc(
-            tiltIndicatorX + this.filteredTilt.x * 24,
-            tiltIndicatorY - this.filteredTilt.y * 24,
-            9,
-            0,
-            Math.PI * 2
-        );
-        ctx.fill();
+        const tx = this.w - 54, ty = this.h - 54; ctx.fillStyle = 'rgba(24,14,9,.6)'; ctx.strokeStyle = 'rgba(232,200,140,.45)'; ctx.lineWidth = 1; ctx.beginPath(); ctx.arc(tx, ty, 32, 0, Math.PI * 2); ctx.fill(); ctx.stroke(); ctx.fillStyle = '#e0b050'; ctx.beginPath(); ctx.arc(tx + this.filteredTilt.x * 23, ty - this.filteredTilt.y * 23, 6, 0, Math.PI * 2); ctx.fill();
 
         const ballScreenX = toScreenX(this.ballPos.x);
         const ballScreenY = toScreenY(this.ballPos.y);
@@ -600,8 +510,8 @@ export default class MinimalLavaPathGame extends BaseGame {
             this.ballRadius * scale
         );
         ballGrad.addColorStop(0, '#ffffff');
-        ballGrad.addColorStop(0.45, '#ece8df');
-        ballGrad.addColorStop(1, '#bdb6aa');
+        ballGrad.addColorStop(0.4, '#c9ced2');
+        ballGrad.addColorStop(1, '#3f474d');
         ctx.fillStyle = ballGrad;
         ctx.beginPath();
         ctx.arc(ballScreenX, ballScreenY, this.ballRadius * scale, 0, Math.PI * 2);

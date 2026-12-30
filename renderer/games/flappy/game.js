@@ -72,7 +72,7 @@ export default class FlappyCollectionGame extends BaseGame {
             }
             if (message) {
                 message.textContent = error.message;
-                message.style.cssText = 'margin:10px 0;color:#b3261e;font-weight:800;font-size:12px;';
+                message.style.cssText = 'margin:10px 0;color:#ff9a7a;font-weight:600;font-size:12px;';
             }
             return false;
         }
@@ -117,6 +117,14 @@ export default class FlappyCollectionGame extends BaseGame {
         this.mode = null;
         this.phase = 'mode-select';
         this._showModeSelector();
+    }
+
+    /** Applying settings starts the same mode again instead of going back to the gallery. */
+    restart() {
+        const mode = this.mode;
+        this.destroy();
+        this.init();
+        if (mode) this.selectMode(mode);
     }
 
     _destroyChild() {
