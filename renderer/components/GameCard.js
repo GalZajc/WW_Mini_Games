@@ -318,7 +318,12 @@ function thumbnailMarkup(gameConfig) {
         : `<span class="thumb-placeholder">${gameConfig.icon || '🎮'}</span>`;
 }
 export function createGameCard(gameConfig, onClick) {
-    const card = document.createElement('div');
+    const web = Boolean(globalThis.window?.api?.webReady);
+    const card = document.createElement(web ? 'a' : 'div');
+    if (web) {
+        card.href = '/' + gameConfig._id;
+        card.style.cssText = 'text-decoration:none;color:inherit';
+    }
     card.className = 'game-card';
     card.dataset.gameId = gameConfig._id;
 
@@ -330,6 +335,6 @@ export function createGameCard(gameConfig, onClick) {
         </div>
     `;
 
-    card.addEventListener('click', () => onClick(gameConfig));
+    if (!web) card.addEventListener('click', () => onClick(gameConfig));
     return card;
 }

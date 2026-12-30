@@ -66,6 +66,7 @@ class App {
         await this.gameLoader.scan();
         await this.mobile.initialize();
         this.mainMenu.render(this.gameLoader.games);
+        window.api.webReady?.(this);
         this._startLoop();
 
         window.addEventListener('resize', () => {
@@ -108,7 +109,8 @@ class App {
                 }
 
                 if (!this._isPaused && this.currentGame) {
-                    this.currentGame.update(dt, frameDt);
+                    if (this.currentGame.webMatch) this.currentGame.webMatch.update(dt);
+                    else this.currentGame.update(dt, frameDt);
                     // Game may have called endGame() during update — guard!
                     if (this.currentGame) {
                         this.currentGame.render();
@@ -454,6 +456,7 @@ class App {
         this.gameView.classList.remove('active');
         this.fpsDisplay.style.display = 'none';
         this.mainMenu.show();
+        window.api.webMenu?.();
     }
 
     _resizeCanvas() {

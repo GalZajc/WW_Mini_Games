@@ -175,6 +175,8 @@ export function modeGalleryMarkup({ gameName, prompt, modes, selectedMode }) {
 }
 
 export function bindModeGallery(element, { onMode, onBack }) {
+    const board = globalThis.window?.app?.currentConfig?._id === 'reromo-tetris' && !!element.querySelector('[data-mode="rectangular"]');
+    globalThis.window?.api?.webGallery?.(board);
     const handler = event => {
         const back = event.target.closest('[data-mode-back]');
         if (back) {
@@ -182,7 +184,7 @@ export function bindModeGallery(element, { onMode, onBack }) {
             return;
         }
         const card = event.target.closest('[data-mode]');
-        if (card) onMode?.(card.dataset.mode);
+        if (card) { globalThis.window?.api?.webMode?.(card.dataset.mode, board); onMode?.(card.dataset.mode); }
     };
     const filter = event => {
         if (!event.target.matches('[data-mode-search-input]')) return;

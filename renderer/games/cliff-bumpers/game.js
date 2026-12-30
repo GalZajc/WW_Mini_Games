@@ -1,4 +1,4 @@
-/** Cliff Bumpers: push all the others off the rock; every level has better drivers. */
+/** Cliff Bumpers: push all the others off the rock; every level has better drivers. The web page (web/cliff-bumpers) uses this same code and overrides only `look`, `again` and `begin`. */
 import { BaseGame } from '../../core/BaseGame.js';
 import { InputManager } from '../../core/InputManager.js';
 import { Overlay2D } from '../../core/overlay2d.js';
@@ -8,18 +8,23 @@ import { Driver } from './driver.js';
 import { PLACES, placeOf } from './places.js';
 import { BumperView } from './view.js';
 
-const RESTART_DELAY = 0.8, NEXT_LEVEL = 2.6, HOLD = 1.5, CRASH_GAP = 0.07, FADE = 0.35; // s after a fall in which keys are ignored; between two levels; before all start in the next level; between two sounds of hits; the picture fades before another place
+export const HOLD = 1.5;
+const RESTART_DELAY = 0.8, NEXT_LEVEL = 2.6, CRASH_GAP = 0.07, FADE = 0.35; // HOLD: s before all start in the next level; then s after a fall in which keys are ignored; between two levels; between two sounds of hits; the picture fades before another place
 const D = 73.42, brass = (...n) => n.map(k => D * 2 ** (k / 12)); // the notes of the tunes in semitones above a low D
 const points = v => v ? v.toFixed(2) : '—';
 
 export default class CliffBumpers extends BaseGame {
     init() {
-        this.wantsPointerLock = false; this.preparePauseSettings(this.settings); this.volume = Number(this.settings.sfxVolume ?? 0.5); this.best = 0; this.arena = new Arena({ ...this.settings, bumps: 0 }); this.view = new BumperView(this.canvas, this.arena, this.settings.better); this.view.above = this.settings.camera === 'above'; this.overlay = new Overlay2D(); this._gauge(); this.reset(); this._loadBest(); this.audio.playRush().stop(); // the first sound takes a quarter of a second to prepare
+        this.wantsPointerLock = false; this.preparePauseSettings(this.settings); this.volume = Number(this.settings.sfxVolume ?? 0.5); this.best = 0; this.arena = new Arena({ ...this.settings, bumps: 0 }); this.view = new BumperView(this.canvas, this.arena, this.look()); this.view.above = this.settings.camera === 'above'; this.overlay = new Overlay2D(); this._gauge(); this.reset(); this._loadBest(); this.audio.playRush().stop(); // the first sound takes a quarter of a second to prepare
     }
+    /** The graphics to draw with; the level to try again after a fall; the start of a level. */
+    look() { return this.settings.better; }
+    again() { return 1; }
+    begin(level) { if (level > 1) this._level(level); else this.reset(); }
     reset() { this.falling?.(); this.falling = null; this.total = 0; this.time = 0; this.record = false; this._level(1); this.phase = 'ready'; }
     /** Goes to a level, or to the start; when the place changes, the picture fades out first. */
     _go(level) { if (this.leaving) return; if (this.view.has(placeOf(level, this.settings.scenery))) { this._enter(level); return; } this.leaving = { level, left: FADE }; this.canvas.style.transition = `opacity ${FADE}s`; this.canvas.style.opacity = '0'; }
-    _enter(level) { this.leaving = null; if (level > 1) this._level(level); else this.reset(); this.view.update(this.arena, 0); this.view.render(); this.canvas.style.opacity = '1'; }
+    _enter(level) { this.leaving = null; this.begin(level); this.view.update(this.arena, 0); this.view.render(); this.canvas.style.opacity = '1'; }
     _level(level) { this.arena = new Arena({ ...this.settings, bumps: 0 }, Math.random, level); this.drivers = new Map(); this.over = 0; this.view.reset(this.arena); this.phase = 'playing'; this.shown = 2.2; this.hold = level > 1 ? HOLD : 0; this.crashed = -1; }
     preparePauseSettings(settings) { validateBumpers(settings); requireFiniteNumber(settings.sfxVolume ?? 0.5, 'SFX volume', { minimum: 0, maximum: 1 }); return settings; }
     wantsPointerLockNow() { return false; }
@@ -44,7 +49,7 @@ export default class CliffBumpers extends BaseGame {
         }
         if (this.leaving && (this.leaving.left -= dt) < 0) { this._enter(this.leaving.level); this._sound(); this._air(); return; }
         if (this.phase === 'won' && (this.over += dt) > NEXT_LEVEL) this._go(A.level + 1);
-        if (this.phase === 'over') { this.over += dt; if ((start || lift) && this.over > RESTART_DELAY) this._go(1); } this.view.update(this.arena, dt); this._sound(); this._air();
+        if (this.phase === 'over') { this.over += dt; if ((start || lift) && this.over > RESTART_DELAY) this._go(this.again()); } this.view.update(this.arena, dt); this._sound(); this._air();
     }
     _hits(A) {
         let loud = null, most = 0; for (const h of A.hits) {

@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="sl"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Cliff Bumpers</title><style>
+*{box-sizing:border-box}body{margin:0;background:#ffb33f;color:white;font:16px system-ui;overflow:hidden;touch-action:none;user-select:none}canvas,#menu{position:fixed;inset:0;width:100%;height:100%}
+#menu{display:flex;flex-direction:column;justify-content:center;align-items:flex-start;padding:6vw;background:linear-gradient(90deg,#fff9ecfa 0%,#fff5d9de 27%,transparent 72%);overflow:auto}
+h1{font:italic 700 clamp(3rem,8vw,8rem)/.98 Impact,'Arial Black',sans-serif;letter-spacing:.015em;margin:0;text-transform:uppercase;text-shadow:0 6px #291323}em{color:#f76420}p{margin:1.5rem 0;font-weight:600;text-shadow:0 1px 5px black}
+button,input{font:700 .95rem system-ui;border:1px solid #ffffff50;border-radius:7px;background:#fffaf1;color:white;padding:.7rem 1rem;cursor:pointer}
+button:hover,button:focus-visible,button.active{background:#ffdb93}#online,#join,#copy{background:#f76420;color:#221321;border-color:transparent}#online:hover,#join:hover,#copy:hover{background:#ffcf74}
+#actions{display:flex;gap:8px;flex-wrap:wrap}#info,#hint{font-size:.9rem;max-width:95vw;line-height:1.7;white-space:pre-line}
+#back,#hud,#hint,#center,#touch{position:fixed;z-index:800;text-shadow:0 2px 5px black}
+#back{right:12px;top:12px;font-size:.875rem;padding:.4rem .7rem}#hud,#hint,#center{left:50%;transform:translateX(-50%);text-align:center;background:#28150ddb;border-radius:8px;padding:.45rem 1rem;width:max-content;max-width:96vw}
+#hud{top:12px;font-weight:800}#hint{bottom:8px}#center{top:34%;font-size:clamp(1.3rem,4vw,3rem);font-weight:900}#touch{bottom:58px;left:2%;right:2%;display:none;justify-content:space-between}#touch button{padding:14px;background:#141124a8;touch-action:none}
+[hidden],:empty:is(#center,#hud,#hint){display:none!important}
+@media(pointer:coarse){#touch{display:flex}#hint{font-size:.81rem}#hud{top:60px}}
+@media(max-height:500px){h1{font-size:3rem}p{margin:.65rem 0}#menu{padding:3vw}}
+#menu,button,input,select,dialog{color:#351709}button,input,select{border:1px solid #71350755}button{text-shadow:none!important}h1{color:#361606;text-shadow:0 3px #fff6db}p{text-shadow:none}#online,#join,#copy,#save{color:white;background:#bd370a}#online:hover,#join:hover,#copy:hover,#save:hover{background:#963108}
+#info{max-width:min(440px,88vw)}#touch button{color:white}#flags{position:absolute;top:14px;left:6vw;display:flex;gap:7px;align-items:center}
+#flags button{display:flex;align-items:center;gap:6px;padding:5px 8px;font-size:.875rem}#flags svg{width:30px;height:18px;border:1px solid #0002}
+#flags [aria-pressed=true]{outline:2px solid #c33b0a}
+dialog{background:#fffcf6;border:0;border-radius:14px;padding:20px;width:min(850px,96vw);max-height:94dvh;touch-action:pan-y}dialog::backdrop{background:#32130080}h2{margin:0}dialog p{margin:.5rem 0;font-weight:400}#fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+fieldset{min-width:0;border:1px solid #dfc7ae;border-radius:9px;padding:7px 12px}legend{font-weight:bold;color:#a52e09}label{display:flex;justify-content:space-between;align-items:center;gap:6px;font-size:.91rem;margin:5px 0}
+dialog input,select{font:inherit;background:white;width:94px;padding:5px;border-radius:5px;accent-color:#c7410a}select{width:54%}input[type=checkbox]{width:20px;height:20px}footer{display:flex;gap:8px;position:sticky;bottom:-20px;background:#fffcf6;padding:10px 0}#reset{margin-right:auto}#error{color:#ab2100}
+@media(max-width:750px){#fields{grid-template-columns:1fr}#menu{background:linear-gradient(90deg,#fffaedee,#fff4d99e)}button{padding:.6rem}dialog{padding:10px}footer{bottom:-10px}}
+@media(max-height:550px){#flags{position:static;margin-bottom:12px}#menu{justify-content:flex-start}}
+#keyDialog{width:min(560px,96vw)}#keyGrid{display:grid;grid-template-columns:1.2fr 1fr 1fr;gap:6px;align-items:center;font-size:.92rem}#keyGrid button{padding:6px 2px;font-size:.88rem}#keyGrid .listen,#keySave{background:#b83709;color:white}#keyReset{margin-right:auto}#keyStatus{color:#993109;font-size:.9rem}
+</style>
+<canvas></canvas><section id="menu"><div id="flags">
+<button id="sl" aria-label="Slovenščina" title="Slovenščina"><svg viewBox="0 0 60 30" preserveAspectRatio="none"><path fill="white" d="M0 0H60V30H0Z"/><path fill="#0051a5" d="M0 10H60V20H0Z"/><path fill="#ed1c24" d="M0 20H60V30H0Z"/><path fill="#0051a5" stroke="#ed1c24" stroke-width=".6" d="M10 6Q15 4 20 6L19.5 12Q19 15 15 17Q11 15 10.5 12Z"/><path fill="white" d="M11 12L13 9.8L14 11L15 8.5L16 11L17 9.8L19 12Q18 15 15 16Q12 15 11 12"/><path fill="none" stroke="#0051a5" stroke-width=".6" d="M11 13q1 1 2 0t2 0t2 0t2 0M12 14q1 -1 2 0t2 0t2 0"/><path stroke="gold" stroke-width="1.2" d="M13 6.6h.4M16.6 6.6h.4M14.8 7.7h.4"/></svg>SL</button>
+<button id="en" aria-label="English" title="English"><svg viewBox="0 0 50 30" preserveAspectRatio="none"><path fill="white" d="M0 0H50V30H0Z"/><path stroke="#ce1124" stroke-width="6" d="M25 0V30M0 15H50"/></svg>EN</button></div><h1>Cliff<br><em>Bumpers</em></h1>
+<p data-en="Push your opponent over the edge.">Izrini nasprotnika čez rob arene.</p>
+<div id="actions" hidden><button id="online" data-en="Invite player">Povabi igralca</button><button id="local" data-en="Two on one keyboard">Dva na tipkovnici</button><button id="solo" data-en="Single player">En igralec</button><button id="options" data-en="Settings">Nastavitve</button><button id="keyOpen" data-en="Keys">Tipke</button></div>
+<button id="join" hidden data-en="Join match">Pridruži se dvoboju</button>
+<div id="invite" hidden><input readonly aria-label="Povezava do dvoboja"><button id="copy" data-en="Copy link">Kopiraj povezavo</button></div>
+<p id="info" role="status">Nalagam areno …</p></section>
+<button id="back" hidden data-en="Menu">Meni</button><div id="hud"></div><div id="center"></div><div id="hint"></div>
+<div id="touch" hidden><div><button data-key="KeyA">◀</button> <button data-key="KeyD">▶</button></div><div><button data-key="ShiftLeft">Turbo</button> <button data-key="Space" data-en="Fly">Let</button> <button data-key="KeyS">▼</button> <button data-key="KeyW">▲</button></div></div>
+<dialog><form><h2 data-en="Settings">Nastavitve</h2><p data-en="Arenas rotate after every round. The host sets the physics for both players.">Arene se menjavajo po vsaki rundi. Gostitelj določi fiziko za oba igralca.</p><div id="fields"></div><p id="error" role="alert"></p><footer><button type="button" id="reset" data-en="Defaults">Privzeto</button><button type="button" id="cancel" data-en="Cancel">Prekliči</button><button id="save" data-en="Save">Shrani</button></footer></form></dialog>
+<dialog id="keyDialog"><h2 data-en="Keys">Tipke</h2><p data-en="In solo and online games, both driving layouts work. Use White for flight. Camera and retry apply outside local duels.">V samostojni in spletni igri lahko voziš z obema razporeditvama. Za let uporabi tipko belega. Kamera in ponovitev veljata zunaj lokalnega dvoboja.</p><div id="keyGrid"></div><p id="keyStatus" role="status"></p><footer><button id="keyReset" data-en="Defaults">Privzeto</button><button id="keyCancel" data-en="Cancel">Prekliči</button><button id="keySave" data-en="Save">Shrani</button></footer></dialog>
+<script>if(localStorage.cbLanguage==='en'){document.querySelector('#info').textContent='Loading arena …';for(const el of document.querySelectorAll('[data-en]'))el.textContent=el.dataset.en}</script>
+<script type="module">import('./play.js').catch(e=>{document.querySelector('#info').textContent=(localStorage.cbLanguage==='en'?'Could not load game. Check WebGL 2. ':'Napaka pri nalaganju igre. Preveri WebGL 2. ')+e.message})</script></html>

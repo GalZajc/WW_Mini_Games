@@ -1,0 +1,6 @@
+/dist/
+/.wrangler/
+.dev.vars*
+.env*
+*.log
+/test-results/

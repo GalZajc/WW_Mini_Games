@@ -34,7 +34,7 @@ export class SessionLobby {
                 <div class="session-actions">
                     ${o.allowSolo ? button('solo', 'Play against the computer', true) : ''}
                     ${o.allowHotseat ? button('hotseat', o.players > 2 ? `${o.players} players on this screen` : 'Two players on this screen', !o.allowSolo) : ''}
-                    ${o.allowLan ? button('host', 'Host a LAN game') + button('join', 'Join a LAN game') : ''}
+                    ${o.allowLan ? button('host', window.api?.webReady ? 'Host online' : 'Host a LAN game') + button('join', window.api?.webReady ? 'Join online' : 'Join a LAN game') : ''}
                 </div>
                 <div class="session-options">
                     ${o.level ? `<label>Computer skill <input type="range" min="1" max="10" step="1" value="${o.level}" data-level><output>${o.level}</output></label>` : ''}
@@ -48,8 +48,8 @@ export class SessionLobby {
                 <div class="session-actions is-row">${button('copy', 'Copy code')}${button('start-host', 'Start', true)}${button('cancel', 'Back')}</div>`;
         } else if (this.phase === 'joining') {
             content = `
-                <p>Enter the host's address and port.</p>
-                <input class="session-input" data-join-code spellcheck="false" autocomplete="off" placeholder="192.168.1.20:4827">
+                <p>${window.api?.webReady ? 'Enter the host’s room code.' : 'Enter the host’s address and port.'}</p>
+                <input class="session-input" data-join-code spellcheck="false" autocomplete="off" placeholder="${window.api?.webReady ? 'Room code' : '192.168.1.20:4827'}">
                 <div class="session-actions is-row">${button('connect', 'Connect', true)}${button('cancel', 'Back')}</div>`;
         } else content = `<p>${escapeHtml(this.message || 'Waiting for the host…')}</p><div class="session-actions is-row">${button('cancel', 'Cancel')}</div>`;
         this.element.innerHTML = `<section class="session-panel"><h1>${escapeHtml(o.title)}</h1>${content}${this.message && this.phase !== 'waiting' ? `<div class="session-message">${escapeHtml(this.message)}</div>` : ''}</section>`;
@@ -69,7 +69,7 @@ export class SessionLobby {
         if (action === 'hotseat') return this._start({ mode: 'hotseat', seat: 0, peerSeats: {} });
         if (action === 'join') { this.phase = 'joining'; this.message = ''; this.render(); return; }
         if (action === 'host') {
-            this.phase = 'waiting'; this.message = 'Opening a LAN room…'; this.render();
+            this.phase = 'waiting'; this.message = 'Opening a room…'; this.render();
             const result = await this.game.network.host(0, Math.max(1, this.options.players - 1));
             if (!result.success) { this.phase = 'menu'; this.message = result.error || 'The room could not be opened.'; } else { this.phase = 'hosting'; this.message = ''; }
             this.render(); return;
