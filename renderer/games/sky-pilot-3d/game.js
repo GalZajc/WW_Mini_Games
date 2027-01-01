@@ -1,5 +1,7 @@
 import Flappy3DGame from '../flappy-3d/game.js';
 import * as THREE from '../../../node_modules/three/build/three.module.js';
+import { dropMesh } from '../flappy/looks.js';
+import { makePlane } from './plane.js';
 import { requireFiniteNumber, requirePositiveNumber } from '../../core/SettingsValidation.js';
 
 /**
@@ -50,72 +52,8 @@ export default class SkyPilot3DGame extends Flappy3DGame {
     }
 
     _replaceBirdWithPlane() {
-        const oldBird = this.birdMesh;
-        this.scene.remove(oldBird);
-        oldBird.traverse(obj => {
-            if (!obj.isMesh) return;
-            obj.geometry?.dispose?.();
-            (Array.isArray(obj.material) ? obj.material : [obj.material]).forEach(mat => mat?.dispose?.());
-        });
-
-        const plane = new THREE.Group();
-        const bodyMat = new THREE.MeshPhongMaterial({ color: 0xb06a33, emissive: 0x1a0c03, specular: 0xffd9a0, shininess: 70 });
-        const accentMat = new THREE.MeshPhongMaterial({ color: 0xb3281c, emissive: 0x240407, specular: 0xffc0a0, shininess: 70 });
-        const darkMat = new THREE.MeshPhongMaterial({ color: 0x17243a, emissive: 0x020407, shininess: 110 });
-        const propMat = new THREE.MeshPhongMaterial({ color: 0x252a34, shininess: 50 });
-
-        const fuselageGeo = new THREE.CapsuleGeometry(0.48, 2.5, 12, 28);
-        fuselageGeo.rotateX(-Math.PI / 2);
-        const fuselage = new THREE.Mesh(fuselageGeo, bodyMat);
-        fuselage.castShadow = true;
-        plane.add(fuselage);
-
-        const noseGeo = new THREE.ConeGeometry(0.48, 0.85, 28);
-        noseGeo.rotateX(-Math.PI / 2);
-        const nose = new THREE.Mesh(noseGeo, accentMat);
-        nose.position.z = -1.72;
-        nose.castShadow = true;
-        plane.add(nose);
-
-        const cockpit = new THREE.Mesh(
-            new THREE.SphereGeometry(0.43, 28, 16, 0, Math.PI * 2, 0, Math.PI / 2),
-            darkMat,
-        );
-        cockpit.scale.set(0.75, 0.48, 1.25);
-        cockpit.position.set(0, 0.38, -0.55);
-        cockpit.castShadow = true;
-        plane.add(cockpit);
-
-        const wings = new THREE.Mesh(new THREE.BoxGeometry(4.7, 0.13, 1.15), accentMat);
-        wings.position.z = 0.12;
-        wings.castShadow = true;
-        plane.add(wings);
-
-        const tailWing = new THREE.Mesh(new THREE.BoxGeometry(2.05, 0.10, 0.65), accentMat);
-        tailWing.position.set(0, 0.12, 1.52);
-        tailWing.castShadow = true;
-        plane.add(tailWing);
-
-        const fin = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.9, 0.68), accentMat);
-        fin.position.set(0, 0.47, 1.48);
-        fin.rotation.x = -0.22;
-        fin.castShadow = true;
-        plane.add(fin);
-
-        const propeller = new THREE.Group();
-        propeller.position.z = -2.16;
-        const hubGeo = new THREE.CylinderGeometry(0.15, 0.15, 0.28, 10);
-        hubGeo.rotateX(Math.PI / 2);
-        propeller.add(new THREE.Mesh(hubGeo, accentMat));
-        propeller.add(new THREE.Mesh(new THREE.BoxGeometry(0.13, 2.15, 0.07), propMat));
-        plane.add(propeller);
-
-        plane.scale.setScalar(0.78);
-        plane.traverse(obj => { if (obj.isMesh) obj.castShadow = true; });
-        plane.userData.propeller = propeller;
-        this.scene.add(plane);
-
-        this.birdMesh = plane;
+        dropMesh(this.scene, this.birdMesh);
+        this.birdMesh = makePlane(); this.birdMesh.scale.setScalar(0.78); this.scene.add(this.birdMesh);
         this.wingL = null;
         this.wingR = null;
     }

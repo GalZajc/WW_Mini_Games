@@ -2,6 +2,7 @@ import { Sea } from '../../core/scenery3d.js';
 import { BaseGame } from '../../core/BaseGame.js';
 import { requireFiniteNumber, requirePositiveNumber } from '../../core/SettingsValidation.js';
 import * as THREE from '../../../node_modules/three/build/three.module.js';
+import { Hoops, Pace, makeBird, pipeMaterials } from '../flappy/looks.js';
 
 /**
  * Hoop Glider 3D — Flappy Bird in proper 3D with Three.js
@@ -230,79 +231,14 @@ export default class Flappy3DGame extends BaseGame {
         // Wings: left (-X) and right (+X), horizontal
         // Tail: at +Z (behind)
 
-        const BR = this.birdRadius;
-
-        const bodyMat = new THREE.MeshPhongMaterial({ color: 0xffd93d, emissive: 0x221800, shininess: 55 });
-        this.birdMesh = new THREE.Mesh(new THREE.SphereGeometry(BR, 36, 24), bodyMat);
-        this.birdMesh.castShadow = true;
-
-        // Eyes — front-upper sides, visible from camera (behind) and from front
-        const makeEye = (sx) => {
-            const white = new THREE.Mesh(
-                new THREE.SphereGeometry(BR * 0.30, 10, 8),
-                new THREE.MeshPhongMaterial({ color: 0xffffff })
-            );
-            // Position slightly forward (-Z), upward (+Y), and to each side
-            white.position.set(sx * BR * 0.48, BR * 0.40, -BR * 0.65);
-            white.castShadow = true;
-            this.birdMesh.add(white);
-
-            const pupil = new THREE.Mesh(
-                new THREE.SphereGeometry(BR * 0.135, 8, 6),
-                new THREE.MeshPhongMaterial({ color: 0x111122 })
-            );
-            pupil.position.set(sx * BR * 0.50, BR * 0.41, -BR * 0.76);
-            this.birdMesh.add(pupil);
-
-            const shine = new THREE.Mesh(
-                new THREE.SphereGeometry(BR * 0.05, 5, 4),
-                new THREE.MeshPhongMaterial({ color: 0xffffff, emissive: 0xffffff })
-            );
-            shine.position.set(sx * BR * 0.50 + BR * 0.04, BR * 0.44, -BR * 0.79);
-            this.birdMesh.add(shine);
-        };
-        makeEye(-1);   // left eye
-        makeEye( 1);   // right eye
-
-        // Beak — cone, tip in -Z direction (forward)
-        // ConeGeometry: tip at +Y by default.
-        // rotateX(-PI/2): +Y → -Z, so tip ends up at -Z. ✓
-        const beakGeo = new THREE.ConeGeometry(BR * 0.20, BR * 0.50, 20);
-        beakGeo.rotateX(-Math.PI / 2);
-        const beak = new THREE.Mesh(beakGeo, new THREE.MeshPhongMaterial({ color: 0xff6b35, emissive: 0x330d00 }));
-        beak.position.set(0, -BR * 0.08, -BR * 1.1);  // centered, pointing -Z
-        this.birdMesh.add(beak);
-
-        // Wings — left and right, flapping independently
-        const makeWing = (sx) => {
-            const geo = new THREE.SphereGeometry(BR * 0.65, 24, 12);
-            geo.scale(1.0, 0.18, 0.80);
-            const w = new THREE.Mesh(geo, new THREE.MeshPhongMaterial({ color: 0xe0a52c, emissive: 0x1a1000 }));
-            w.position.set(sx * BR * 1.05, -BR * 0.18, 0);
-            w.castShadow = true;
-            this.birdMesh.add(w);
-            return w;
-        };
-        this.wingL = makeWing(-1);
-        this.wingR = makeWing( 1);
-
-        // Tail — behind (+Z)
-        const tailGeo = new THREE.ConeGeometry(BR * 0.28, BR * 0.40, 18);
-        tailGeo.rotateX(Math.PI / 2);   // tip → +Z (backward)
-        const tail = new THREE.Mesh(tailGeo, new THREE.MeshPhongMaterial({ color: 0xd6962a, emissive: 0x150d00 }));
-        tail.position.set(0, -BR * 0.08, BR * 1.0);
-        this.birdMesh.add(tail);
-
+        this.birdMesh = makeBird(this.birdRadius); this.birdMesh.rotation.order = 'YXZ'; [this.wingL, this.wingR] = this.birdMesh.userData.wings;
         this.scene.add(this.birdMesh);
 
         // Shared geometry / materials
-        this.ringGeo   = new THREE.TorusGeometry(this.ringRadius, 0.42, 16, 64);
-        this.matActive = new THREE.MeshPhongMaterial({ color: 0xe0a63c, emissive: 0x3a2204, specular: 0xffe7ab, shininess: 90 });
-        this.matPassed = new THREE.MeshPhongMaterial({ color: 0x8a6a34, emissive: 0x1a1004, shininess: 30 });
-        this.matDanger = new THREE.MeshPhongMaterial({ color: 0xc8301f, emissive: 0x4a0500 });
-
-        this.pillarGeo     = new THREE.CylinderGeometry(0.62, 1.5, 200, 20);
-        this.pillarMat     = new THREE.MeshPhongMaterial({ color: 0x8a5228, emissive: 0x1a0c03, shininess: 40 });
+        this.hoops = new Hoops(this.ringRadius, 0.42, 200, 0.72); [this.ringGeo, this.pillarGeo] = this.hoops.fine; const green = pipeMaterials();
+        this.pace = new Pace(this.renderer, () => this.renderer.setSize(window.innerWidth, window.innerHeight));
+        this.matActive = green.active; this.matPassed = green.passed; this.matDanger = green.danger;
+        this.pillarMat     = green.pole;
         this.pillarMatDead = this.matDanger; // reuse same red material for pillar on death
     }
 
@@ -410,7 +346,7 @@ export default class Flappy3DGame extends BaseGame {
         this.birdMesh.rotation.y = -this.birdYaw;
         // Pitch: beak points in actual 3D flight direction
         const pitch = Math.atan2(this.birdVelY, this.speed);
-        this.birdMesh.rotation.x = -pitch;
+        this.birdMesh.rotation.x = pitch;
         // Bank: lean into turns
         this.birdMesh.rotation.z = Math.max(-0.4, Math.min(0.4, -rawDelta * 0.005));
         this.birdMesh.position.copy(this.birdPos);
@@ -813,6 +749,7 @@ export default class Flappy3DGame extends BaseGame {
 
     render() {
         if (!this.renderer || !this.scene || !this.camera) return;
+        this.pace.tick(); this.hoops.sort(this.pillars, this.camera);
         this.renderer.render(this.scene, this.camera);
     }
 
@@ -833,7 +770,7 @@ export default class Flappy3DGame extends BaseGame {
             obj.geometry?.dispose?.();
             (Array.isArray(obj.material) ? obj.material : [obj.material]).forEach(m => m?.dispose?.());
         });
-        this.ringGeo?.dispose();   this.pillarGeo?.dispose();
+        this.hoops?.dispose();
         this.matActive?.dispose(); this.matPassed?.dispose();
         this.matDanger?.dispose(); this.pillarMat?.dispose();
         this.renderer.dispose();

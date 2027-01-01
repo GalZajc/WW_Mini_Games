@@ -95,9 +95,10 @@ class App {
                     this.currentGame.phase !== 'character-select' && this.input.isActionJustDown('pause');
                 if (this.input.isKeyJustDown('Escape') || controllerPause) {
                     // A mode picker is a launcher subpage, not a paused game.
-                    // ESC always returns straight to the common game gallery.
+                    // ESC goes one level up, exactly like its back button.
                     if (this.currentGame?.phase === 'mode-select' || this.currentGame?.modeSelector) {
-                        this.exitGame();
+                        const back = [...document.querySelectorAll('.ww-mode-select [data-mode-back]')].at(-1);
+                        if (back) back.click(); else this.exitGame();
                     } else if (this.currentGame && this.currentGame.handlesPause) {
                         // Game handles ESC itself (e.g. multiplayer)
                     } else if (this.pauseMenu.isVisible) {
@@ -146,6 +147,10 @@ class App {
     /* ═══════════════════════════════════════════════════════════ */
 
     async launchGame(gameConfig) {
+        // A second click while the first one is still loading would start the
+        // game twice and leave one copy behind over the menu.
+        if (this._launching) return;
+        this._launching = true;
         try {
             const GameClass = await this.gameLoader.loadGame(gameConfig);
             this._GameClass = GameClass;
@@ -220,7 +225,10 @@ class App {
 
         } catch (err) {
             console.error('Failed to launch game:', err);
+            await this._disposeCurrentGame();
             this._showMenu();
+        } finally {
+            this._launching = false;
         }
     }
 

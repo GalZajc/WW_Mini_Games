@@ -1,5 +1,6 @@
 import { inPixels, meadowLayers, plank as woodenPlank } from '../../core/backdrop2d.js';
 import { mixColour, stats, tile } from '../../core/scenery2d.js';
+import { drawAlien, drawHeavens, drawPad } from './looks.js';
 import { BaseGame } from '../../core/BaseGame.js';
 import { requireFiniteNumber, requirePositiveNumber } from '../../core/SettingsValidation.js';
 
@@ -543,6 +544,7 @@ export default class PogoCloudJumpGame extends BaseGame {
         ctx.fillRect(0, 0, width, height);
         if (altitude < 90) inPixels(ctx, (w, h, k) => { const L = meadowLayers(h), up = altitude * MODEL.pixelsPerMetre * k; ctx.globalAlpha = 1 - Math.max(0, altitude - 45) / 45; tile(ctx, L.clouds, this.elapsed * 6, w, (up * 0.12) % (h * 0.9)); tile(ctx, L.clouds, 300 + this.elapsed * 9, w, (up * 0.12) % (h * 0.9) - h * 0.9); tile(ctx, L.hills, 0, w, up * 0.35 + h * 0.1); tile(ctx, L.trees, 240, w, up * 0.6 + h * 0.08); tile(ctx, L.field, 0, w, up * 0.8 + h * 0.07); ctx.globalAlpha = 1; });
 
+        drawHeavens(ctx, width, height, altitude);
         if (altitude > 40) {
             const starAlpha = Math.min(1, (altitude - 40) / 40);
             for (let i = 0; i < 90; i++) {
@@ -563,7 +565,10 @@ export default class PogoCloudJumpGame extends BaseGame {
         const w = plank.width * ppm;
         const h = 18;
 
-        woodenPlank(ctx, pos.x - w / 2, pos.y, w, h, 1 + Math.abs(Math.round(plank.x * 7 + plank.y * 13)));
+        // Wood near the ground, landing pads up in space.
+        const pad = plank.y < 62 ? 0 : plank.y > 78 ? 1 : (plank.y - 62) / 16;
+        if (pad < 1) woodenPlank(ctx, pos.x - w / 2, pos.y, w, h, 1 + Math.abs(Math.round(plank.x * 7 + plank.y * 13)));
+        if (pad > 0) drawPad(ctx, pos.x - w / 2, pos.y, w, h, pad, this.elapsed);
     }
 
     _drawMonster(ctx, screenWidth) {
@@ -600,206 +605,10 @@ export default class PogoCloudJumpGame extends BaseGame {
         const legPixels = m.legLength * ppm;
         const lowerCollarY = hipY + legPixels;
 
-        // 1. DVE DOLGI NOGI, POKRČENI V SMER POGLEDA (Both knees bend forward in facing direction > >)
-        // Knee joint spread: forward V when bent (~18px), straightens when extended (~4px)
+        // Both knees bend forward when the legs are short and straighten when they are long.
         const extendRatio = Math.max(0, Math.min(1, (m.legLength - p.legBentLength) / Math.max(1e-4, p.legExtendedLength - p.legBentLength)));
-        const kneeForwardX = 18 * (1 - extendRatio * 0.78);
-        const kneeY = hipY + legPixels * 0.5;
-
-        // FAR LEG (Back layer, slightly darker for depth)
-        ctx.strokeStyle = '#2d3748';
-        ctx.lineWidth = 4.8;
-        ctx.lineCap = 'round';
-        ctx.lineJoin = 'round';
-        ctx.beginPath();
-        ctx.moveTo(-4, hipY);
-        ctx.lineTo(-4 + kneeForwardX * 0.82, kneeY);
-        ctx.lineTo(-2, lowerCollarY);
-        ctx.stroke();
-
-        // Far knee cap
-        ctx.fillStyle = '#2d3748';
-        ctx.beginPath();
-        ctx.arc(-4 + kneeForwardX * 0.82, kneeY, 3, 0, Math.PI * 2);
-        ctx.fill();
-
-        // NEAR LEG (Front layer)
-        ctx.strokeStyle = '#1a202c';
-        ctx.lineWidth = 5.5;
-        ctx.beginPath();
-        ctx.moveTo(5, hipY);
-        ctx.lineTo(5 + kneeForwardX, kneeY);
-        ctx.lineTo(2, lowerCollarY);
-        ctx.stroke();
-
-        // Near knee cap
-        ctx.fillStyle = '#1a202c';
-        ctx.beginPath();
-        ctx.arc(5 + kneeForwardX, kneeY, 3.5, 0, Math.PI * 2);
-        ctx.fill();
-
-        // 2. ČEVLJI / OBJEMKA (Clean dark collar attaching to the pogo spring)
-        ctx.fillStyle = '#2d3748';
-        ctx.beginPath();
-        ctx.roundRect(-9, lowerCollarY - 2, 18, 6, 3);
-        ctx.fill();
-        ctx.strokeStyle = '#1a202c';
-        ctx.lineWidth = 1.8;
-        ctx.stroke();
-
-        // 3. DOLGA VZMET BREZ PODSTAVKA (Long helical pogo spring without base pad)
         const currentSpringPixels = Math.max(12, (p.springRestLength - m.compression) * ppm);
-        const coilStartY = lowerCollarY + 3;
-        const coilEndY = lowerCollarY + currentSpringPixels;
-        const coilTurns = 7;
-        const coilWidth = 14;
-
-        // Shiny metallic helical spring coil
-        ctx.strokeStyle = '#edf2f7';
-        ctx.lineWidth = 4.5;
-        ctx.lineCap = 'round';
-        ctx.beginPath();
-        ctx.moveTo(0, coilStartY);
-        for (let i = 0; i < coilTurns; i++) {
-            const y1 = coilStartY + ((i + 0.25) / coilTurns) * (coilEndY - coilStartY);
-            const y2 = coilStartY + ((i + 0.75) / coilTurns) * (coilEndY - coilStartY);
-            ctx.lineTo(-coilWidth, y1);
-            ctx.lineTo(coilWidth, y2);
-        }
-        ctx.lineTo(0, coilEndY);
-        ctx.stroke();
-
-        // Outline on spring
-        ctx.strokeStyle = '#718096';
-        ctx.lineWidth = 1.6;
-        ctx.stroke();
-
-        // Rounded metal wire tip directly making contact
-        ctx.fillStyle = '#cbd5e0';
-        ctx.beginPath();
-        ctx.arc(0, coilEndY, 3.5, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.strokeStyle = '#2d3748';
-        ctx.lineWidth = 1.5;
-        ctx.stroke();
-
-        // 4. POLISHED VECTOR BODY SHAPE (Yellow dome head + snout + green striped shirt)
-        const traceBody = () => {
-            ctx.beginPath();
-            // Start at bottom-left corner of the shirt
-            ctx.moveTo(-20, hipY);
-            // Left back contour curving smoothly up to top dome
-            ctx.bezierCurveTo(-23, -12, -22, -38, -2, -48);
-            // Wide smooth top dome over to forehead
-            ctx.bezierCurveTo(14, -48, 18, -38, 18, -28);
-            // Smooth upper bridge flaring into snout
-            ctx.bezierCurveTo(18, -23, 25, -20, 36, -23);
-            // Top lip
-            ctx.lineTo(42, -21);
-            // Bottom lip
-            ctx.lineTo(39, -10);
-            // Smooth underside of snout scooping into chest
-            ctx.bezierCurveTo(27, -10, 20, -12, 16, -5);
-            // Front torso down to bottom-right corner of shirt
-            ctx.bezierCurveTo(17, 0, 18, 5, 18, hipY);
-            // Bottom edge across the hips
-            ctx.lineTo(-20, hipY);
-            ctx.closePath();
-        };
-
-        // Fill body with clean vibrant yellow gradient
-        const yellowGrad = ctx.createRadialGradient(-4, -28, 4, 0, -26, 36);
-        yellowGrad.addColorStop(0, '#fff566');
-        yellowGrad.addColorStop(0.55, '#fae824');
-        yellowGrad.addColorStop(1, '#e5be0b');
-        traceBody();
-        ctx.fillStyle = yellowGrad;
-        ctx.fill();
-
-        // 5. GREEN STRIPED SHIRT (Zelena majca za nizek trup)
-        ctx.save();
-        traceBody();
-        ctx.clip();
-
-        const shirtGrad = ctx.createLinearGradient(0, -10, 0, 8);
-        shirtGrad.addColorStop(0, '#48bb78');
-        shirtGrad.addColorStop(0.7, '#2f855a');
-        shirtGrad.addColorStop(1, '#1c4532');
-        ctx.fillStyle = shirtGrad;
-        ctx.fillRect(-30, -10, 70, 22);
-
-        // 2 crisp clean horizontal stripe lines
-        ctx.strokeStyle = '#1c4532';
-        ctx.lineWidth = 2.2;
-        ctx.beginPath();
-        ctx.moveTo(-30, -4);
-        ctx.lineTo(30, -4);
-        ctx.moveTo(-30, 2);
-        ctx.lineTo(30, 2);
-        ctx.stroke();
-        ctx.restore();
-
-        // Crisp clean outline around the entire body
-        traceBody();
-        ctx.strokeStyle = '#2d3748';
-        ctx.lineWidth = 2.5;
-        ctx.lineJoin = 'round';
-        ctx.lineCap = 'round';
-        ctx.stroke();
-
-        // 6. SNOUT MOUTH OPENING RIM
-        ctx.save();
-        ctx.translate(40.5, -15.5);
-        ctx.rotate(0.24);
-        ctx.fillStyle = '#f6e01a';
-        ctx.beginPath();
-        ctx.ellipse(0, 0, 3.5, 7.5, 0, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.strokeStyle = '#2d3748';
-        ctx.lineWidth = 2.2;
-        ctx.stroke();
-        // Inner depth shadow
-        ctx.fillStyle = '#b78906';
-        ctx.beginPath();
-        ctx.ellipse(0.5, 0, 1.8, 5, 0, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.restore();
-
-        // 7. BIG EXPRESSIVE CARTOON EYES (User requested previous eyes)
-        const drawEye = (ex, ey) => {
-            if (isCrashed) {
-                ctx.strokeStyle = '#c53030';
-                ctx.lineWidth = 2.6;
-                ctx.beginPath();
-                ctx.moveTo(ex - 4, ey - 4); ctx.lineTo(ex + 4, ey + 4);
-                ctx.moveTo(ex + 4, ey - 4); ctx.lineTo(ex - 4, ey + 4);
-                ctx.stroke();
-            } else {
-                // White sclera
-                ctx.fillStyle = '#ffffff';
-                ctx.beginPath();
-                ctx.ellipse(ex, ey, 6, 7.2, 0, 0, Math.PI * 2);
-                ctx.fill();
-                ctx.strokeStyle = '#2d3748';
-                ctx.lineWidth = 1.8;
-                ctx.stroke();
-
-                // Glossy pupil looking forward
-                ctx.fillStyle = '#1a202c';
-                ctx.beginPath();
-                ctx.arc(ex + 2, ey - 0.5, 3.2, 0, Math.PI * 2);
-                ctx.fill();
-
-                // Specular catchlight
-                ctx.fillStyle = '#ffffff';
-                ctx.beginPath();
-                ctx.arc(ex + 1, ey - 2, 1.5, 0, Math.PI * 2);
-                ctx.fill();
-            }
-        };
-
-        drawEye(-1, -29);
-        drawEye(11, -29);
+        drawAlien(ctx, { hip: hipY, feet: lowerCollarY, tip: lowerCollarY + currentSpringPixels, knee: 18 * (1 - extendRatio * 0.78), rise: m.vy || 0, crashed: isCrashed, time: this.elapsed });
 
         // 8. CUTE TILT ARROW / BALANCE INDICATOR
         if (Math.abs(m.angle) > 0.08) {

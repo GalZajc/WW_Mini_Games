@@ -306,7 +306,7 @@ export default class TabletopGame extends BaseGame {
 
     _key(e) {
         if (e.target.matches?.('input, select, textarea')) return;
-        if (e.key === 'Escape' && this.phase === 'lobby' && !this.app.pauseMenu.isVisible) { e.stopPropagation(); this.returnToModeSelector(); return; }
+        if (e.key === 'Escape' && this.phase === 'lobby' && !this.app.pauseMenu.isVisible) { e.stopPropagation(); this.input.consumeKey('Escape'); this.returnToModeSelector(); return; }
         if (this.app.pauseMenu?.isVisible || this.phase !== 'playing') return;
         if (e.code === 'KeyV') { this.topped = !this.topped; this.topped ? this.stage.topView() : this.stage.resetView(); }
     }

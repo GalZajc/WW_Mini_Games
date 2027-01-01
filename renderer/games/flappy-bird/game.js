@@ -1,3 +1,4 @@
+import { BIRD, drawSprite } from '../../core/sprites.js';
 import { BaseGame } from '../../core/BaseGame.js';
 import { meadow } from '../../core/backdrop2d.js';
 import { SANS, SERIF, message, stats } from '../../core/scenery2d.js';
@@ -15,6 +16,11 @@ const FLAPPY_MODEL = Object.freeze({
     spawnInterval: 1.6,
     pipeMargin: 80,
 });
+
+/** The greens of the original pipes. */
+const PIPE = Object.freeze({ green: '#73bf2e', light: '#d3f57e', bright: '#9be04a', dark: '#4c8d1c', deep: '#2f5f10', line: '#24470f' });
+/** Only for the eyes: the mouth of a pipe is a little wider than the pipe. */
+const PIPE_LIP = Object.freeze({ out: 4, tall: 26 });
 
 /**
  * Flappy Bird — Tap to flap, avoid the pipes.
@@ -231,24 +237,32 @@ export default class FlappyBirdGame extends BaseGame {
     }
 
     _drawPipe(ctx, pipe, w, h) {
-        const gap = this.pipeGap;
+        const gap = this.pipeGap, x = pipe.x, W = this.PIPE_WIDTH;
         const topH = pipe.gapCenter - gap / 2;
         const botY = pipe.gapCenter + gap / 2;
-
-        const x = pipe.x, W = this.PIPE_WIDTH, bark = ctx.createLinearGradient(x, 0, x + W, 0); bark.addColorStop(0, '#3f2512'); bark.addColorStop(0.25, '#a06c3a'); bark.addColorStop(0.42, '#c08a4e'); bark.addColorStop(0.7, '#7d4d26'); bark.addColorStop(1, '#341c0c');
-        for (const [y, tall, cut] of [[0, topH, topH], [botY, h - botY, botY]]) { if (tall <= 0) continue; ctx.fillStyle = bark; ctx.fillRect(x, y, W, tall); ctx.strokeStyle = 'rgba(40,20,8,.38)'; ctx.lineWidth = 1.1; for (let i = 0; i < 6; i++) { const u = x + W * (0.1 + i * 0.155); ctx.beginPath(); for (let q = 0; q <= tall; q += 22) ctx.lineTo(u + Math.sin((q + y) * 0.03 + i * 2.3) * 2.2, y + q); ctx.stroke(); } const band = ctx.createLinearGradient(x - 3, 0, x + W + 3, 0); band.addColorStop(0, '#5d3d10'); band.addColorStop(0.3, '#ffe9ac'); band.addColorStop(0.55, '#c99334'); band.addColorStop(1, '#4b2f0a'); const inner = cut === topH ? topH - 11 : botY; ctx.fillStyle = 'rgba(0,0,0,.25)'; ctx.fillRect(x, cut === topH ? inner - 3 : inner + 11, W, 3); ctx.fillStyle = band; ctx.beginPath(); ctx.roundRect(x - 3, inner, W + 6, 11, 3); ctx.fill(); }
+        const round = (from, wide) => { const g = ctx.createLinearGradient(from, 0, from + wide, 0); for (const [t, c] of [[0, PIPE.dark], [0.06, PIPE.green], [0.16, PIPE.bright], [0.25, PIPE.light], [0.34, PIPE.bright], [0.5, PIPE.green], [0.78, PIPE.dark], [1, PIPE.deep]]) g.addColorStop(t, c); return g; };
+        const body = round(x, W), lip = round(x - PIPE_LIP.out, W + 2 * PIPE_LIP.out);
+        // Shaft, mouth and the shade under the mouth; `to`: towards the gap.
+        for (const [y, tall, mouth, to] of [[0, topH, topH, 1], [botY, h - botY, botY, -1]]) {
+            if (tall <= 0) continue;
+            ctx.lineWidth = 1.6; ctx.strokeStyle = PIPE.line; ctx.fillStyle = body; ctx.fillRect(x, y, W, tall);
+            const shade = ctx.createLinearGradient(0, mouth - to * PIPE_LIP.tall, 0, mouth - to * (PIPE_LIP.tall + 16)); shade.addColorStop(0, 'rgba(18,44,6,.55)'); shade.addColorStop(1, 'rgba(18,44,6,0)'); ctx.fillStyle = shade; ctx.fillRect(x, Math.min(mouth - to * PIPE_LIP.tall, mouth - to * (PIPE_LIP.tall + 16)), W, 16);
+            // Joints every so often, as on real pipes.
+            for (let j = mouth - to * 120; j > y && j < y + tall; j -= to * 120) { ctx.fillStyle = body; ctx.beginPath(); ctx.roundRect(x - 2.5, j - 6, W + 5, 12, 3); ctx.fill(); ctx.stroke(); ctx.fillStyle = 'rgba(255,255,255,.28)'; ctx.fillRect(x, j - 4, W, 1.4); }
+            ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x, y + tall); ctx.moveTo(x + W, y); ctx.lineTo(x + W, y + tall); ctx.stroke();
+            const top = to > 0 ? mouth - PIPE_LIP.tall : mouth; ctx.fillStyle = lip; ctx.beginPath(); ctx.roundRect(x - PIPE_LIP.out, top, W + 2 * PIPE_LIP.out, PIPE_LIP.tall, 4); ctx.fill(); ctx.stroke();
+            ctx.fillStyle = 'rgba(255,255,255,.4)'; ctx.fillRect(x - PIPE_LIP.out + 3, top + 2.2, W + 2 * PIPE_LIP.out - 6, 1.6); ctx.fillStyle = 'rgba(20,48,8,.35)'; ctx.fillRect(x - PIPE_LIP.out + 3, top + PIPE_LIP.tall - 4, W + 2 * PIPE_LIP.out - 6, 2.4);
+        }
     }
 
     _drawBird(ctx) {
+        // One beat of the wings after each flap, then they glide; before the start they beat calmly.
+        const now = performance.now(), n = BIRD.frames; if (this.birdVel < (this.lastVel ?? 0) - 150) this.flapAt = now; this.lastVel = this.birdVel;
+        const beat = (now - (this.flapAt ?? -1e9)) / 330, turn = this.phase === 'ready' ? now / 620 % 1 : this.phase === 'dead' ? 0.3 : beat < 1 ? (0.25 + beat) % 1 : 0.25 + 0.05 * Math.sin(now / 160);
         ctx.save();
         ctx.translate(this.birdX, this.birdY);
         ctx.rotate(this.birdRot);
-
-        const r = this.BIRD_R, flap = this.phase === 'dead' ? 0.5 : Math.sin(performance.now() / (this.birdRot < 0 ? 45 : 110)), body = ctx.createRadialGradient(-r * 0.2, -r * 0.5, r * 0.1, 0, 0, r * 1.25); body.addColorStop(0, '#fff0a8'); body.addColorStop(0.55, '#f5bf37'); body.addColorStop(1, '#c97a18');
-        ctx.fillStyle = '#c97a18'; ctx.beginPath(); ctx.moveTo(-r * 0.8, -r * 0.1); ctx.lineTo(-r * 1.75, -r * 0.5); ctx.lineTo(-r * 1.5, 0); ctx.lineTo(-r * 1.7, r * 0.4); ctx.lineTo(-r * 0.7, r * 0.35); ctx.fill(); ctx.fillStyle = body; ctx.beginPath(); ctx.ellipse(0, 0, r + 2, r, 0, 0, Math.PI * 2); ctx.fill(); ctx.fillStyle = 'rgba(255,248,220,.7)'; ctx.beginPath(); ctx.ellipse(r * 0.15, r * 0.45, r * 0.65, r * 0.42, 0, 0, Math.PI * 2); ctx.fill();
-        ctx.save(); ctx.translate(-r * 0.2, -r * 0.05); ctx.rotate(flap * 0.55); ctx.fillStyle = '#d98d20'; ctx.beginPath(); ctx.moveTo(r * 0.4, 0); ctx.quadraticCurveTo(-r * 0.2, -r * 0.95 * (0.55 + 0.45 * -flap), -r * 1.25, -r * 0.15); ctx.quadraticCurveTo(-r * 0.4, r * 0.55, r * 0.4, 0); ctx.fill(); ctx.strokeStyle = 'rgba(110,60,8,.45)'; ctx.lineWidth = 0.9; for (const q of [0.35, 0.65]) { ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(-r * 1.1 * q - r * 0.2, -r * 0.22 + q * r * 0.3); ctx.stroke(); } ctx.restore();
-        ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(r * 0.5, -r * 0.33, r * 0.33, 0, Math.PI * 2); ctx.fill(); ctx.fillStyle = '#24160c'; ctx.beginPath(); ctx.arc(r * 0.6, -r * 0.31, r * 0.18, 0, Math.PI * 2); ctx.fill(); ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(r * 0.66, -r * 0.38, r * 0.06, 0, Math.PI * 2); ctx.fill();
-        ctx.fillStyle = '#ef7b2a'; ctx.beginPath(); ctx.moveTo(r * 0.92, -r * 0.22); ctx.quadraticCurveTo(r * 1.5, -r * 0.12, r * 1.72, r * 0.08); ctx.quadraticCurveTo(r * 1.3, r * 0.26, r * 0.9, r * 0.22); ctx.fill(); ctx.strokeStyle = '#a8480f'; ctx.lineWidth = 0.8; ctx.beginPath(); ctx.moveTo(r * 0.95, r * 0.02); ctx.lineTo(r * 1.66, r * 0.08); ctx.stroke();
+        drawSprite(ctx, 'bird', BIRD, this.BIRD_R * 1.08, Math.floor(turn * n) % n);
         ctx.restore();
     }
 

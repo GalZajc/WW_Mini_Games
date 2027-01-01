@@ -113,6 +113,12 @@ export class InputManager {
     /*  Frame lifecycle                                           */
     /* ═══════════════════════════════════════════════════════════ */
 
+    /** A page that has already answered a key press keeps it from the game and the app. */
+    consumeKey(code) {
+        this._keyDownQueue = this._keyDownQueue.filter(c => c !== code);
+        this._keysJustDown.delete(code);
+    }
+
     /** Call at the START of each frame. */
     update() {
         // ── Keyboard ──

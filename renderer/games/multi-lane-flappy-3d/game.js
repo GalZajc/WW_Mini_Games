@@ -1,6 +1,7 @@
 import { Sea } from '../../core/scenery3d.js';
 import { BaseGame } from '../../core/BaseGame.js';
 import * as THREE from '../../../node_modules/three/build/three.module.js';
+import { Hoops, Pace, makeBird, pipeMaterials } from '../flappy/looks.js';
 import { requireFiniteNumber, requireInteger, requirePositiveNumber } from '../../core/SettingsValidation.js';
 
 const LANE_KEYS = ['Q', 'W', 'E', 'R', 'T', 'Z', 'U', 'I'];
@@ -107,12 +108,10 @@ export default class MultiLaneFlappy3DGame extends BaseGame {
             this.scene.add(new THREE.Line(geometry, material));
         }
 
-        this.ringGeometry = new THREE.TorusGeometry(this.ringRadius, 0.34, 14, 56);
-        this.pillarGeometry = new THREE.CylinderGeometry(0.5, 1.2, 100, 18);
-        this.activeRingMaterial = new THREE.MeshPhongMaterial({ color: 0xe0a63c, emissive: 0x3a2204, specular: 0xffe7ab, shininess: 90 });
-        this.passedRingMaterial = new THREE.MeshPhongMaterial({ color: 0x8a6a34, emissive: 0x1a1004 });
-        this.pillarMaterial = new THREE.MeshPhongMaterial({ color: 0x8a5228, emissive: 0x1a0c03, shininess: 40 });
-        this.failedMaterial = new THREE.MeshPhongMaterial({ color: 0xc8301f, emissive: 0x4a0500 });
+        this.hoops = new Hoops(this.ringRadius, 0.34, 100, 0.6, 80); [this.ringGeometry, this.pillarGeometry] = this.hoops.fine; const green = pipeMaterials();
+        this.pace = new Pace(this.renderer, () => this.renderer.setSize(window.innerWidth, window.innerHeight));
+        this.activeRingMaterial = green.active; this.passedRingMaterial = green.passed; this.pillarMaterial = green.pole;
+        this.failedMaterial = green.danger;
     }
 
     _createBirds() {
@@ -132,47 +131,7 @@ export default class MultiLaneFlappy3DGame extends BaseGame {
         }
     }
 
-    _makeBird(lane) {
-        const group = new THREE.Group();
-        const hue = (0.12 + lane * 0.105) % 1;
-        const bodyMat = new THREE.MeshPhongMaterial({ color: new THREE.Color().setHSL(hue, 0.82, 0.57), shininess: 65 });
-        const wingMat = new THREE.MeshPhongMaterial({ color: new THREE.Color().setHSL(hue, 0.78, 0.39), flatShading: true });
-        const whiteMat = new THREE.MeshPhongMaterial({ color: 0xffffff });
-        const blackMat = new THREE.MeshPhongMaterial({ color: 0x11131c });
-
-        const body = new THREE.Mesh(new THREE.SphereGeometry(this.birdRadius, 16, 11), bodyMat);
-        body.castShadow = true;
-        group.add(body);
-
-        for (const side of [-1, 1]) {
-            const eye = new THREE.Mesh(new THREE.SphereGeometry(this.birdRadius * 0.24, 8, 6), whiteMat);
-            eye.position.set(side * this.birdRadius * 0.43, this.birdRadius * 0.35, -this.birdRadius * 0.63);
-            group.add(eye);
-            const pupil = new THREE.Mesh(new THREE.SphereGeometry(this.birdRadius * 0.10, 7, 5), blackMat);
-            pupil.position.set(side * this.birdRadius * 0.44, this.birdRadius * 0.36, -this.birdRadius * 0.79);
-            group.add(pupil);
-        }
-
-        const beakGeo = new THREE.ConeGeometry(this.birdRadius * 0.2, this.birdRadius * 0.48, 7);
-        beakGeo.rotateX(-Math.PI / 2);
-        const beak = new THREE.Mesh(beakGeo, new THREE.MeshPhongMaterial({ color: 0xff7b32 }));
-        beak.position.set(0, -0.05, -this.birdRadius * 1.08);
-        group.add(beak);
-
-        const wings = [];
-        for (const side of [-1, 1]) {
-            const wingGeo = new THREE.SphereGeometry(this.birdRadius * 0.62, 8, 4);
-            wingGeo.scale(1, 0.18, 0.75);
-            const wing = new THREE.Mesh(wingGeo, wingMat);
-            wing.position.set(side * this.birdRadius * 0.98, -this.birdRadius * 0.15, 0.05);
-            wing.castShadow = true;
-            group.add(wing);
-            wings.push(wing);
-        }
-        group.userData.wings = wings;
-        group.userData.bodyMaterial = bodyMat;
-        return group;
-    }
+    _makeBird(lane) { return makeBird(this.birdRadius, { lane, far: this.laneCount > 3 }); }
 
     _spawnRow() {
         const z = this.rows.length ? this.rows[this.rows.length - 1].z - this.rowSpacing : -55;
@@ -227,7 +186,7 @@ export default class MultiLaneFlappy3DGame extends BaseGame {
             bird.velocityY -= this.gravity * dt;
             bird.y += bird.velocityY * dt;
             bird.mesh.position.y = bird.y;
-            bird.mesh.rotation.x = -Math.atan2(bird.velocityY, this.speed);
+            bird.mesh.rotation.x = Math.atan2(bird.velocityY, this.speed);
 
             const flapPhase = Math.min(1, Math.max(0, 1 - (now - bird.lastFlapAt) * 5));
             const wingAngle = Math.sin(now * 14) * 0.18 + flapPhase * 0.85;
@@ -377,6 +336,7 @@ export default class MultiLaneFlappy3DGame extends BaseGame {
     }
 
     render() {
+        this.pace.tick(); for (const row of this.rows) this.hoops.sort(row.cells, this.camera);
         this.renderer?.render(this.scene, this.camera);
     }
 
@@ -391,8 +351,7 @@ export default class MultiLaneFlappy3DGame extends BaseGame {
             obj.geometry?.dispose?.();
             (Array.isArray(obj.material) ? obj.material : [obj.material]).forEach(material => material?.dispose?.());
         });
-        this.ringGeometry?.dispose();
-        this.pillarGeometry?.dispose();
+        this.hoops?.dispose();
         this.activeRingMaterial?.dispose();
         this.passedRingMaterial?.dispose();
         this.pillarMaterial?.dispose();

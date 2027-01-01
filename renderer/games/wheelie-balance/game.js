@@ -1,5 +1,6 @@
 import { SERIF, message, stats } from '../../core/scenery2d.js';
 import { PANEL, inPixels, meadow } from '../../core/backdrop2d.js';
+import { CAR, TYRE, drawSprite } from '../../core/sprites.js';
 import { BaseGame } from '../../core/BaseGame.js';
 import { requireFiniteNumber, requirePositiveNumber } from '../../core/SettingsValidation.js';
 
@@ -71,6 +72,10 @@ const CAR_BODY_POLYGON = Object.freeze([
     ['frontInset', 0.17],
 ]);
 
+/* The car of Cliff Bumpers seen from the side: where its picture has the axles, in its own metres. */
+const CAR_PICTURE = Object.freeze({ rearAxle: -0.74, axleHeight: 0.215, wheelbase: 1.48, wheelRadius: 0.215 });
+
+/* Where the car pivots and on what it ends up, in metres from the rear axle. */
 const REAR_BODY_CONTACT_POINTS = Object.freeze([
     [-0.34, 0.12],
     [-0.18, 0.2],
@@ -78,11 +83,16 @@ const REAR_BODY_CONTACT_POINTS = Object.freeze([
 ]);
 
 const BACKWARD_FINAL_CONTACT_POINTS = Object.freeze([
-    [0.62, 0.83],
-    [1.03, 1.25],
-    [1.78, 1.22],
-    [2.13, 0.82],
+    [0.93, 0.93],
+    [1.49, 0.84],
+    [2.36, 0.6],
 ]);
+
+/* Outline of the picture; while the car tips over, the picture is raised so that none of it is in the road. */
+const DRAWN_OUTLINE = Object.freeze([[-0.46, 0.06], [-0.53, 0.2], [-0.52, 0.66], [-0.2, 0.73], ...BACKWARD_FINAL_CONTACT_POINTS]);
+
+/* On its roof the car lies on the back edge of the deck and the top of the roof. */
+const ROOF_REST_PITCH = Math.PI - Math.atan2(0.93 - 0.66, 0.93 + 0.52);
 
 const clamp = (value, minimum, maximum) => Math.max(minimum, Math.min(maximum, value));
 const GAUSSIAN_FWHM_FACTOR = 4 * Math.log(2);
@@ -895,195 +905,26 @@ export default class WheelieBalanceGame extends BaseGame {
         ctx.setLineDash([]);
     }
 
-    _drawWheel(ctx, centre, driven = false) {
-        const p = this.parameters;
+    _drawWheel(ctx, centre) {
         const screen = this._worldToLogical(centre);
-        const radius = p.wheelRadius * SIMULATION.pixelsPerMetre;
-        const angle = this.rearWheelAngle;
+        ctx.save();
+        ctx.translate(screen.x, screen.y);
+        ctx.rotate(this.rearWheelAngle);
+        drawSprite(ctx, 'tyre', TYRE, this.parameters.wheelRadius / CAR_PICTURE.wheelRadius * SIMULATION.pixelsPerMetre);
+        ctx.restore();
+    }
 
-        // Wheel arch shadow
-        ctx.fillStyle = 'rgba(10, 16, 20, 0.45)';
-        ctx.beginPath();
-        ctx.ellipse(screen.x, screen.y + radius * 0.15, radius * 1.08, radius * 0.45, 0, 0, Math.PI * 2);
-        ctx.fill();
-
-        // Outer Tire (thick performance rubber with radial tread)
-        const tireGradient = ctx.createRadialGradient(
-            screen.x - radius * 0.2, screen.y - radius * 0.2, radius * 0.4,
-            screen.x, screen.y, radius,
-        );
-        tireGradient.addColorStop(0, '#363f45');
-        tireGradient.addColorStop(0.7, '#20262b');
-        tireGradient.addColorStop(1, '#111518');
-        ctx.fillStyle = tireGradient;
-        ctx.strokeStyle = '#0a0d10';
-        ctx.lineWidth = Math.max(2, radius * 0.06);
-        ctx.beginPath();
-        ctx.arc(screen.x, screen.y, radius, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.stroke();
-
-        // Outer Tread Grooves
-        ctx.strokeStyle = 'rgba(12, 16, 20, 0.9)';
-        ctx.lineWidth = Math.max(2.5, radius * 0.08);
-        for (let i = 0; i < 14; i++) {
-            const treadAngle = angle + i * (Math.PI * 2 / 14);
-            ctx.beginPath();
-            ctx.arc(screen.x, screen.y, radius * 0.93, treadAngle, treadAngle + Math.PI / 18);
-            ctx.stroke();
-        }
-
-        // Sidewall inner bead / groove
-        ctx.strokeStyle = 'rgba(78, 92, 100, 0.55)';
-        ctx.lineWidth = 1.5;
-        ctx.beginPath();
-        ctx.arc(screen.x, screen.y, radius * 0.74, 0, Math.PI * 2);
-        ctx.stroke();
-
-        // Brake Rotor Assembly behind rim
-        const rotorRadius = radius * 0.58;
-        const rotorGrad = ctx.createRadialGradient(
-            screen.x, screen.y, rotorRadius * 0.2,
-            screen.x, screen.y, rotorRadius,
-        );
-        rotorGrad.addColorStop(0, '#5f6970');
-        rotorGrad.addColorStop(0.5, '#9faab1');
-        rotorGrad.addColorStop(0.85, '#d6dee2');
-        rotorGrad.addColorStop(1, '#4a5358');
-        ctx.fillStyle = rotorGrad;
-        ctx.beginPath();
-        ctx.arc(screen.x, screen.y, rotorRadius, 0, Math.PI * 2);
-        ctx.fill();
-
-        // Cross-drilled rotor cooling holes
-        ctx.fillStyle = 'rgba(30, 36, 40, 0.8)';
-        for (let i = 0; i < 8; i++) {
-            const hAngle = i * (Math.PI / 4);
-            for (const rFrac of [0.42, 0.68, 0.86]) {
-                const hx = screen.x + Math.cos(hAngle + rFrac * 0.5) * rotorRadius * rFrac;
-                const hy = screen.y + Math.sin(hAngle + rFrac * 0.5) * rotorRadius * rFrac;
-                ctx.beginPath();
-                ctx.arc(hx, hy, Math.max(1, radius * 0.024), 0, Math.PI * 2);
-                ctx.fill();
-            }
-        }
-
-        // Sport Brake Caliper
-        ctx.fillStyle = driven ? '#d81e28' : '#e62a26';
-        ctx.strokeStyle = '#6a0a0e';
-        ctx.lineWidth = 1.5;
-        ctx.beginPath();
-        ctx.arc(screen.x, screen.y, rotorRadius * 1.05, -Math.PI * 0.75, -Math.PI * 0.35);
-        ctx.arc(screen.x, screen.y, rotorRadius * 0.55, -Math.PI * 0.35, -Math.PI * 0.75, true);
-        ctx.closePath();
-        ctx.fill();
-        ctx.stroke();
-
-        // Caliper highlight
-        ctx.strokeStyle = 'rgba(255, 255, 255, 0.7)';
-        ctx.lineWidth = 1.2;
-        ctx.beginPath();
-        ctx.arc(screen.x, screen.y, rotorRadius * 0.98, -Math.PI * 0.70, -Math.PI * 0.40);
-        ctx.stroke();
-
-        // Deep-dish Outer Rim Lip
-        const rimRadius = radius * 0.58;
-        const rimGrad = ctx.createRadialGradient(
-            screen.x - rimRadius * 0.25, screen.y - rimRadius * 0.25, rimRadius * 0.1,
-            screen.x, screen.y, rimRadius,
-        );
-        if (driven) {
-            rimGrad.addColorStop(0, '#ffe58f');
-            rimGrad.addColorStop(0.4, '#e5a522');
-            rimGrad.addColorStop(0.85, '#996305');
-            rimGrad.addColorStop(1, '#573400');
-        } else {
-            rimGrad.addColorStop(0, '#ffffff');
-            rimGrad.addColorStop(0.35, '#dde6ea');
-            rimGrad.addColorStop(0.8, '#8596a0');
-            rimGrad.addColorStop(1, '#344046');
-        }
-        ctx.strokeStyle = rimGrad;
-        ctx.lineWidth = Math.max(3, radius * 0.08);
-        ctx.beginPath();
-        ctx.arc(screen.x, screen.y, rimRadius, 0, Math.PI * 2);
-        ctx.stroke();
-
-        // 5-Spoke Sport Star / Dual-Spokes
-        const spokeCount = 5;
-        const spokeWidth = radius * 0.075;
-        for (let i = 0; i < spokeCount; i++) {
-            const a = angle + i * (Math.PI * 2 / spokeCount);
-            const cos = Math.cos(a);
-            const sin = Math.sin(a);
-            const perpCos = -sin;
-            const perpSin = cos;
-
-            // Spoke shadow
-            ctx.fillStyle = 'rgba(15, 20, 24, 0.65)';
-            ctx.beginPath();
-            ctx.moveTo(screen.x + perpCos * spokeWidth * 0.8, screen.y + perpSin * spokeWidth * 0.8);
-            ctx.lineTo(screen.x + cos * rimRadius * 0.95 + perpCos * spokeWidth * 0.5, screen.y + sin * rimRadius * 0.95 + perpSin * spokeWidth * 0.5);
-            ctx.lineTo(screen.x + cos * rimRadius * 0.95 - perpCos * spokeWidth * 0.5, screen.y + sin * rimRadius * 0.95 - perpSin * spokeWidth * 0.5);
-            ctx.lineTo(screen.x - perpCos * spokeWidth * 0.8, screen.y - perpSin * spokeWidth * 0.8);
-            ctx.closePath();
-            ctx.fill();
-
-            // Spoke front face
-            ctx.fillStyle = driven ? '#f7ca45' : '#e8f0f4';
-            ctx.strokeStyle = driven ? '#8c5906' : '#566670';
-            ctx.lineWidth = 1.5;
-            ctx.beginPath();
-            ctx.moveTo(screen.x + perpCos * (spokeWidth * 0.55), screen.y + perpSin * (spokeWidth * 0.55));
-            ctx.lineTo(screen.x + cos * rimRadius * 0.9 + perpCos * (spokeWidth * 0.35), screen.y + sin * rimRadius * 0.9 + perpSin * (spokeWidth * 0.35));
-            ctx.lineTo(screen.x + cos * rimRadius * 0.9 - perpCos * (spokeWidth * 0.35), screen.y + sin * rimRadius * 0.9 - perpSin * (spokeWidth * 0.35));
-            ctx.lineTo(screen.x - perpCos * (spokeWidth * 0.55), screen.y - perpSin * (spokeWidth * 0.55));
-            ctx.closePath();
-            ctx.fill();
-            ctx.stroke();
-
-            // Specular ridge along each spoke
-            ctx.strokeStyle = 'rgba(255, 255, 255, 0.85)';
-            ctx.lineWidth = 1.2;
-            ctx.beginPath();
-            ctx.moveTo(screen.x, screen.y);
-            ctx.lineTo(screen.x + cos * rimRadius * 0.88, screen.y + sin * rimRadius * 0.88);
-            ctx.stroke();
-        }
-
-        // Center Wheel Hub & Lug Nuts
-        const hubRadius = radius * 0.18;
-        const hubGrad = ctx.createRadialGradient(
-            screen.x - hubRadius * 0.3, screen.y - hubRadius * 0.3, 1,
-            screen.x, screen.y, hubRadius,
-        );
-        hubGrad.addColorStop(0, '#4d5b63');
-        hubGrad.addColorStop(0.7, '#242c31');
-        hubGrad.addColorStop(1, '#0e1316');
-        ctx.fillStyle = hubGrad;
-        ctx.strokeStyle = '#6e7e88';
-        ctx.lineWidth = 2;
-        ctx.beginPath();
-        ctx.arc(screen.x, screen.y, hubRadius, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.stroke();
-
-        // 5 Chrome Lug Nuts
-        for (let i = 0; i < 5; i++) {
-            const lugAngle = angle + i * (Math.PI * 2 / 5);
-            const lx = screen.x + Math.cos(lugAngle) * hubRadius * 0.62;
-            const ly = screen.y + Math.sin(lugAngle) * hubRadius * 0.62;
-            ctx.fillStyle = '#ffffff';
-            ctx.beginPath();
-            ctx.arc(lx, ly, Math.max(1.2, radius * 0.028), 0, Math.PI * 2);
-            ctx.fill();
-        }
-
-        // Center badge
-        ctx.fillStyle = driven ? '#e53935' : '#ffd54f';
-        ctx.beginPath();
-        ctx.arc(screen.x, screen.y, hubRadius * 0.35, 0, Math.PI * 2);
-        ctx.fill();
+    /** After a rollover the run is over, but the car still tips from its tail onto its roof. Only the picture: the result stays. */
+    _drawSettled(ctx) {
+        const over = this.phase === 'done' && this.pitch > 1.8;
+        if (!over) { this.settled = 0; this._drawCar(ctx); return; }
+        const now = performance.now();
+        this.settled ||= now;
+        const part = Math.min(1, (now - this.settled) / 420), pitch = this.pitch;
+        const rest = ROOF_REST_PITCH + this._terrainAt(this.position - 0.5).angle;
+        this.pitch = pitch + (rest - pitch) * part * part;
+        this._drawCar(ctx);
+        this.pitch = pitch;
     }
 
     _drawCar(ctx) {
@@ -1109,373 +950,40 @@ export default class WheelieBalanceGame extends BaseGame {
         ctx.ellipse(shadowMidX, groundScreen + 4, shadowWidth * 0.5, 12, 0, 0, Math.PI * 2);
         ctx.fill();
 
-        // 2. Wheels (Rendered under bodywork)
-        this._drawWheel(ctx, rearAxle, true);
-        this._drawWheel(ctx, frontAxle, false);
-
-        // 3. Key Local Anchor Points for Chassis
-        const pRearBumperBot = bodyToScreen(-0.46, 0.16);
-        const pRearDiffuserMid = bodyToScreen(-0.48, 0.38);
-        const pRearBumperTop = bodyToScreen(-0.48, 0.62);
-        const pRearSpoilerLip = bodyToScreen(-0.52, 0.74);
-        const pTrunkRear = bodyToScreen(-0.36, 0.70);
-        const pTrunkFront = bodyToScreen(0.20, 0.70);
-
-        const pFastbackSlope = bodyToScreen(0.66, 1.25);
-        const pRoofCrest = bodyToScreen(0.66 + (wb - 0.66) * 0.44, 1.23);
-        const pWindshieldBase = bodyToScreen(0.66 + (wb - 0.66) * 0.68, 0.78);
-
-        const pHoodMid = bodyToScreen(wb * 0.86, 0.68);
-        const pFrontNoseTop = bodyToScreen(wb + 0.42, 0.54);
-        const pFrontGrilleMid = bodyToScreen(wb + 0.44, 0.34);
-        const pFrontSplitterTop = bodyToScreen(wb + 0.44, 0.16);
-        const pFrontSplitterTip = bodyToScreen(wb + 0.49, 0.14);
-        const pFrontSplitterBot = bodyToScreen(wb + 0.38, 0.14);
-
-        const pFrontArchFront = bodyToScreen(wb + archR * 0.94, 0.16);
-        const pFrontArchTop = bodyToScreen(wb, archR * 1.05);
-        const pFrontArchRear = bodyToScreen(wb - archR * 0.94, 0.16);
-        const pSideSkirtMid = bodyToScreen(wb * 0.48, 0.15);
-        const pRearArchFront = bodyToScreen(archR * 0.94, 0.16);
-        const pRearArchTop = bodyToScreen(0, archR * 1.05);
-        const pRearArchRear = bodyToScreen(-archR * 0.94, 0.16);
-
-        // 4. Aerodynamic High-Mount GT Rear Wing
-        const pWingStrutA_Base = bodyToScreen(-0.32, 0.70);
-        const pWingStrutA_Top = bodyToScreen(-0.44, 0.96);
-        const pWingStrutB_Base = bodyToScreen(-0.16, 0.70);
-        const pWingStrutB_Top = bodyToScreen(-0.24, 0.96);
-
-        ctx.strokeStyle = '#1e252a';
-        ctx.lineWidth = 4;
-        ctx.beginPath();
-        ctx.moveTo(pWingStrutA_Base.x, pWingStrutA_Base.y);
-        ctx.lineTo(pWingStrutA_Top.x, pWingStrutA_Top.y);
-        ctx.moveTo(pWingStrutB_Base.x, pWingStrutB_Base.y);
-        ctx.lineTo(pWingStrutB_Top.x, pWingStrutB_Top.y);
-        ctx.stroke();
-
-        const pWingBladeRear = bodyToScreen(-0.56, 0.98);
-        const pWingBladeFront = bodyToScreen(-0.12, 0.96);
-        const pWingBladeTop = bodyToScreen(-0.14, 1.02);
-        const pWingBladeBackTop = bodyToScreen(-0.58, 1.05);
-
-        ctx.fillStyle = '#181f24';
-        ctx.strokeStyle = '#d32f2f';
-        ctx.lineWidth = 3;
-        ctx.beginPath();
-        ctx.moveTo(pWingBladeRear.x, pWingBladeRear.y);
-        ctx.lineTo(pWingBladeFront.x, pWingBladeFront.y);
-        ctx.lineTo(pWingBladeTop.x, pWingBladeTop.y);
-        ctx.lineTo(pWingBladeBackTop.x, pWingBladeBackTop.y);
-        ctx.closePath();
-        ctx.fill();
-        ctx.stroke();
-
-        // 5. Main Car Body Outer Shell
-        const bodyGrad = ctx.createLinearGradient(
-            pFastbackSlope.x, pFastbackSlope.y,
-            pSideSkirtMid.x, pSideSkirtMid.y,
-        );
-        bodyGrad.addColorStop(0, '#ff6a5c');
-        bodyGrad.addColorStop(0.18, '#eb2f38');
-        bodyGrad.addColorStop(0.55, '#ba111e');
-        bodyGrad.addColorStop(0.88, '#78060f');
-        bodyGrad.addColorStop(1, '#3b0106');
-
-        ctx.fillStyle = bodyGrad;
-        ctx.strokeStyle = '#1d272d';
-        ctx.lineWidth = 4.5;
-        ctx.lineJoin = 'round';
-        ctx.beginPath();
-        ctx.moveTo(pRearBumperBot.x, pRearBumperBot.y);
-        ctx.lineTo(pRearDiffuserMid.x, pRearDiffuserMid.y);
-        ctx.lineTo(pRearBumperTop.x, pRearBumperTop.y);
-        ctx.lineTo(pRearSpoilerLip.x, pRearSpoilerLip.y);
-        ctx.lineTo(pTrunkRear.x, pTrunkRear.y);
-        ctx.lineTo(pTrunkFront.x, pTrunkFront.y);
-        ctx.lineTo(pFastbackSlope.x, pFastbackSlope.y);
-        ctx.lineTo(pRoofCrest.x, pRoofCrest.y);
-        ctx.lineTo(pWindshieldBase.x, pWindshieldBase.y);
-        ctx.lineTo(pHoodMid.x, pHoodMid.y);
-        ctx.lineTo(pFrontNoseTop.x, pFrontNoseTop.y);
-        ctx.lineTo(pFrontGrilleMid.x, pFrontGrilleMid.y);
-        ctx.lineTo(pFrontSplitterTop.x, pFrontSplitterTop.y);
-        ctx.lineTo(pFrontSplitterTip.x, pFrontSplitterTip.y);
-        ctx.lineTo(pFrontSplitterBot.x, pFrontSplitterBot.y);
-        ctx.lineTo(pFrontArchFront.x, pFrontArchFront.y);
-        ctx.quadraticCurveTo(pFrontArchTop.x, pFrontArchTop.y, pFrontArchRear.x, pFrontArchRear.y);
-        ctx.lineTo(pSideSkirtMid.x, pSideSkirtMid.y);
-        ctx.lineTo(pRearArchFront.x, pRearArchFront.y);
-        ctx.quadraticCurveTo(pRearArchTop.x, pRearArchTop.y, pRearArchRear.x, pRearArchRear.y);
-        ctx.closePath();
-        ctx.fill();
-        ctx.stroke();
-
-        // 6. Lower Carbon Fiber Rocker & Front Chin Splitter
-        ctx.fillStyle = '#1c242a';
-        ctx.strokeStyle = '#0f1418';
-        ctx.lineWidth = 2;
-        ctx.beginPath();
-        ctx.moveTo(pRearArchFront.x, pRearArchFront.y);
-        ctx.lineTo(pSideSkirtMid.x, pSideSkirtMid.y + 4);
-        ctx.lineTo(pFrontArchRear.x, pFrontArchRear.y);
-        ctx.lineTo(pFrontArchRear.x, pFrontArchRear.y - 6);
-        ctx.lineTo(pSideSkirtMid.x, pSideSkirtMid.y - 2);
-        ctx.lineTo(pRearArchFront.x, pRearArchFront.y - 6);
-        ctx.closePath();
-        ctx.fill();
-        ctx.stroke();
-
-        // 7. Gloss Racing Stripes along Body
-        const stripeTopA = bodyToScreen(-0.35, 0.69);
-        const stripeTopB = bodyToScreen(0.20, 0.69);
-        const stripeTopC = bodyToScreen(0.66, 1.24);
-        const stripeTopD = bodyToScreen(0.66 + (wb - 0.66) * 0.44, 1.22);
-        const stripeTopE = bodyToScreen(0.66 + (wb - 0.66) * 0.68, 0.77);
-        const stripeTopF = bodyToScreen(wb + 0.42, 0.53);
-
-        ctx.strokeStyle = '#ffd84d';
-        ctx.lineWidth = 7;
-        ctx.beginPath();
-        ctx.moveTo(stripeTopA.x, stripeTopA.y);
-        ctx.lineTo(stripeTopB.x, stripeTopB.y);
-        ctx.moveTo(stripeTopC.x, stripeTopC.y);
-        ctx.lineTo(stripeTopD.x, stripeTopD.y);
-        ctx.moveTo(stripeTopE.x, stripeTopE.y);
-        ctx.lineTo(stripeTopF.x, stripeTopF.y);
-        ctx.stroke();
-
-        ctx.strokeStyle = '#ffffff';
-        ctx.lineWidth = 2;
-        ctx.beginPath();
-        ctx.moveTo(stripeTopA.x, stripeTopA.y);
-        ctx.lineTo(stripeTopB.x, stripeTopB.y);
-        ctx.moveTo(stripeTopC.x, stripeTopC.y);
-        ctx.lineTo(stripeTopD.x, stripeTopD.y);
-        ctx.moveTo(stripeTopE.x, stripeTopE.y);
-        ctx.lineTo(stripeTopF.x, stripeTopF.y);
-        ctx.stroke();
-
-        // Side rocker racing stripe
-        const sideStripeA = bodyToScreen(archR * 0.98, 0.30);
-        const sideStripeB = bodyToScreen(wb - archR * 0.98, 0.30);
-        ctx.strokeStyle = '#ffd84d';
-        ctx.lineWidth = 5;
-        ctx.beginPath();
-        ctx.moveTo(sideStripeA.x, sideStripeA.y);
-        ctx.lineTo(sideStripeB.x, sideStripeB.y);
-        ctx.stroke();
-
-        // 8. Supercharger Blower / Hood Scoop
-        const scoopBaseX = 0.66 + (wb - 0.66) * 0.78;
-        const pScoopBack = bodyToScreen(scoopBaseX - 0.16, 0.76);
-        const pScoopTop = bodyToScreen(scoopBaseX, 0.94);
-        const pScoopFront = bodyToScreen(scoopBaseX + 0.22, 0.92);
-        const pScoopMouth = bodyToScreen(scoopBaseX + 0.22, 0.74);
-
-        ctx.fillStyle = '#222b31';
-        ctx.strokeStyle = '#9caab2';
-        ctx.lineWidth = 2.5;
-        ctx.beginPath();
-        ctx.moveTo(pScoopBack.x, pScoopBack.y);
-        ctx.lineTo(pScoopTop.x, pScoopTop.y);
-        ctx.lineTo(pScoopFront.x, pScoopFront.y);
-        ctx.lineTo(pScoopMouth.x, pScoopMouth.y);
-        ctx.closePath();
-        ctx.fill();
-        ctx.stroke();
-
-        const pScoopValveTop = bodyToScreen(scoopBaseX + 0.23, 0.88);
-        const pScoopValveBot = bodyToScreen(scoopBaseX + 0.23, 0.78);
-        ctx.strokeStyle = '#ff2b2b';
-        ctx.lineWidth = 3.5;
-        ctx.beginPath();
-        ctx.moveTo(pScoopValveTop.x, pScoopValveTop.y);
-        ctx.lineTo(pScoopValveBot.x, pScoopValveBot.y);
-        ctx.stroke();
-
-        // 9. Cabin Glass, Roll Cage & Driver
-        const pWinRearBot = bodyToScreen(0.48, 0.78);
-        const pWinRearTop = bodyToScreen(0.72, 1.18);
-        const pWinFrontTop = bodyToScreen(0.66 + (wb - 0.66) * 0.40, 1.16);
-        const pWinFrontBot = bodyToScreen(0.66 + (wb - 0.66) * 0.62, 0.78);
-
-        const winGrad = ctx.createLinearGradient(
-            pWinRearTop.x, pWinRearTop.y,
-            pWinFrontBot.x, pWinFrontBot.y,
-        );
-        winGrad.addColorStop(0, '#10222e');
-        winGrad.addColorStop(0.4, '#3883a3');
-        winGrad.addColorStop(0.85, '#95ebff');
-        winGrad.addColorStop(1, '#dff8ff');
-
-        ctx.fillStyle = winGrad;
-        ctx.strokeStyle = '#18242b';
-        ctx.lineWidth = 3.5;
-        ctx.beginPath();
-        ctx.moveTo(pWinRearBot.x, pWinRearBot.y);
-        ctx.lineTo(pWinRearTop.x, pWinRearTop.y);
-        ctx.lineTo(pWinFrontTop.x, pWinFrontTop.y);
-        ctx.lineTo(pWinFrontBot.x, pWinFrontBot.y);
-        ctx.closePath();
-        ctx.fill();
-        ctx.stroke();
-
-        // Roll Cage Interior Tube
-        const pCageA = bodyToScreen(0.60, 0.80);
-        const pCageB = bodyToScreen(0.66 + (wb - 0.66) * 0.35, 1.14);
-        ctx.strokeStyle = '#dce6ec';
-        ctx.lineWidth = 3;
-        ctx.beginPath();
-        ctx.moveTo(pCageA.x, pCageA.y);
-        ctx.lineTo(pCageB.x, pCageB.y);
-        ctx.stroke();
-
-        // Driver Figure
-        const driverX = 0.66 + (wb - 0.66) * 0.22;
-        const pDriverHead = bodyToScreen(driverX, 0.98);
-        const pDriverVisor = bodyToScreen(driverX + 0.08, 0.98);
-        const pSteeringWheel = bodyToScreen(driverX + 0.24, 0.86);
-
-        ctx.fillStyle = '#ffffff';
-        ctx.strokeStyle = '#d32f2f';
-        ctx.lineWidth = 2.5;
-        ctx.beginPath();
-        ctx.arc(pDriverHead.x, pDriverHead.y, 11, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.stroke();
-
-        ctx.fillStyle = '#1c242c';
-        ctx.beginPath();
-        ctx.arc(pDriverVisor.x, pDriverVisor.y, 6.5, -Math.PI * 0.45, Math.PI * 0.45);
-        ctx.fill();
-
-        ctx.strokeStyle = '#222c33';
-        ctx.lineWidth = 3.5;
-        ctx.beginPath();
-        ctx.arc(pSteeringWheel.x, pSteeringWheel.y, 7, -Math.PI * 0.8, Math.PI * 0.8);
-        ctx.stroke();
-
-        // B-Pillar divider
-        const pPillarTop = bodyToScreen(0.66 + (wb - 0.66) * 0.28, 1.17);
-        const pPillarBot = bodyToScreen(0.66 + (wb - 0.66) * 0.28, 0.78);
-        ctx.strokeStyle = '#1d272d';
-        ctx.lineWidth = 4;
-        ctx.beginPath();
-        ctx.moveTo(pPillarTop.x, pPillarTop.y);
-        ctx.lineTo(pPillarBot.x, pPillarBot.y);
-        ctx.stroke();
-
-        // Specular Shine Glare
-        const pGlintA = bodyToScreen(0.72, 1.12);
-        const pGlintB = bodyToScreen(0.66 + (wb - 0.66) * 0.50, 0.84);
-        ctx.strokeStyle = 'rgba(255, 255, 255, 0.75)';
-        ctx.lineWidth = 2.5;
-        ctx.beginPath();
-        ctx.moveTo(pGlintA.x, pGlintA.y);
-        ctx.lineTo(pGlintB.x, pGlintB.y);
-        ctx.stroke();
-
-        // 10. Door Panel Seam, Roundel Decal & Chrome Handle
-        const doorSeamTop = bodyToScreen(0.66 + (wb - 0.66) * 0.30, 0.77);
-        const doorSeamBot = bodyToScreen(0.66 + (wb - 0.66) * 0.30, 0.22);
-        ctx.strokeStyle = 'rgba(40, 6, 10, 0.65)';
-        ctx.lineWidth = 2;
-        ctx.beginPath();
-        ctx.moveTo(doorSeamTop.x, doorSeamTop.y);
-        ctx.lineTo(doorSeamBot.x, doorSeamBot.y);
-        ctx.stroke();
-
-        const pRoundel = bodyToScreen(wb * 0.44, 0.48);
-        ctx.fillStyle = '#ffffff';
-        ctx.strokeStyle = '#ffd84d';
-        ctx.lineWidth = 2.5;
-        ctx.beginPath();
-        ctx.arc(pRoundel.x, pRoundel.y, 14, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.stroke();
-
-        ctx.fillStyle = '#1c242b';
-        ctx.font = '900 13px Inter,sans-serif';
-        ctx.textAlign = 'center';
-        ctx.textBaseline = 'middle';
-        ctx.fillText('77', pRoundel.x, pRoundel.y + 1);
-
-        const pHandleA = bodyToScreen(0.66 + (wb - 0.66) * 0.14, 0.70);
-        const pHandleB = bodyToScreen(0.66 + (wb - 0.66) * 0.24, 0.70);
-        ctx.strokeStyle = '#eef3f7';
-        ctx.lineWidth = 3.5;
-        ctx.beginPath();
-        ctx.moveTo(pHandleA.x, pHandleA.y);
-        ctx.lineTo(pHandleB.x, pHandleB.y);
-        ctx.stroke();
-
-        // 11. Headlights, Taillights & Front Light Beam
-        const pHeadlight = bodyToScreen(wb + 0.38, 0.50);
-        ctx.fillStyle = '#fffbc7';
-        ctx.strokeStyle = '#ffd54f';
-        ctx.lineWidth = 2;
-        ctx.beginPath();
-        ctx.arc(pHeadlight.x, pHeadlight.y, 8, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.stroke();
-
-        const pBeamEndTop = bodyToScreen(wb + 2.8, 0.85);
-        const pBeamEndBot = bodyToScreen(wb + 2.8, 0.15);
-        const beamGrad = ctx.createLinearGradient(
-            pHeadlight.x, pHeadlight.y,
-            pBeamEndBot.x, pBeamEndBot.y,
-        );
-        beamGrad.addColorStop(0, 'rgba(255, 252, 210, 0.45)');
-        beamGrad.addColorStop(0.5, 'rgba(255, 245, 170, 0.18)');
-        beamGrad.addColorStop(1, 'rgba(255, 240, 150, 0)');
-        ctx.fillStyle = beamGrad;
-        ctx.beginPath();
-        ctx.moveTo(pHeadlight.x, pHeadlight.y);
-        ctx.lineTo(pBeamEndTop.x, pBeamEndTop.y);
-        ctx.lineTo(pBeamEndBot.x, pBeamEndBot.y);
-        ctx.closePath();
-        ctx.fill();
-
-        const pTailA = bodyToScreen(-0.47, 0.58);
-        const pTailB = bodyToScreen(-0.47, 0.44);
-        ctx.strokeStyle = '#ff1c2f';
-        ctx.lineWidth = 6;
-        ctx.beginPath();
-        ctx.moveTo(pTailA.x, pTailA.y);
-        ctx.lineTo(pTailB.x, pTailB.y);
-        ctx.stroke();
-
-        ctx.strokeStyle = 'rgba(255, 40, 60, 0.4)';
-        ctx.lineWidth = 14;
-        ctx.beginPath();
-        ctx.moveTo(pTailA.x, pTailA.y);
-        ctx.lineTo(pTailB.x, pTailB.y);
-        ctx.stroke();
+        // 2. Body, then the wheels in its open arches
+        const clearance = this._minimumBodyGroundContact(DRAWN_OUTLINE).clearance;
+        const buried = this.settled ? -clearance : Math.max(0, -clearance);
+        ctx.save();
+        ctx.translate(0, -buried * SIMULATION.pixelsPerMetre);
+        const k = wb / CAR_PICTURE.wheelbase * SIMULATION.pixelsPerMetre;
+        ctx.save();
+        ctx.translate(rearScreen.x, rearScreen.y);
+        ctx.rotate(-this.pitch);
+        drawSprite(ctx, 'car', { ...CAR, x: CAR.x - CAR_PICTURE.rearAxle, y: CAR.y - CAR_PICTURE.axleHeight }, k);
+        ctx.restore();
+        this._drawWheel(ctx, rearAxle);
+        this._drawWheel(ctx, frontAxle);
+        ctx.restore();
 
         // 12. Exhaust System & Dynamic Throttle Flame / Smoke
-        const pExhaustTip = bodyToScreen(-0.46, 0.28);
-        ctx.fillStyle = '#9aa9b2';
-        ctx.strokeStyle = '#222b31';
-        ctx.lineWidth = 2;
-        ctx.beginPath();
-        ctx.arc(pExhaustTip.x, pExhaustTip.y, 5.5, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.stroke();
-        ctx.fillStyle = '#11171a';
-        ctx.beginPath();
-        ctx.arc(pExhaustTip.x, pExhaustTip.y, 3.2, 0, Math.PI * 2);
-        ctx.fill();
-
+        const pExhaustTip = bodyToScreen(-0.53, 0.24);
         if (this.lastThrottle && this.phase !== 'done') {
+            // The flame ends at the road, which it lights up.
+            const roadY = this._worldToLogical({ x: 0, y: this._terrainAt(rearAxle.x - 0.6).height }).y + 2;
+            const heat = ctx.createRadialGradient(0, 0, 0, 0, 0, 1);
+            heat.addColorStop(0, 'rgba(255, 190, 90, 0.6)');
+            heat.addColorStop(1, 'rgba(255, 110, 20, 0)');
+            ctx.save();
+            ctx.beginPath();
+            ctx.rect(pExhaustTip.x - 400, roadY - 900, 800, 900);
+            ctx.clip();
             const time = performance.now() * 0.02;
             const flicker = 0.85 + 0.3 * Math.sin(time * 3.7) * Math.cos(time * 5.1);
             const flameLen = (0.75 + 0.35 * Math.sin(time * 2.3)) * flicker;
 
-            const pFlameTip = bodyToScreen(-0.46 - flameLen, 0.28 + 0.03 * Math.sin(time * 4));
-            const pFlameTop = bodyToScreen(-0.46 - flameLen * 0.35, 0.39);
-            const pFlameBot = bodyToScreen(-0.46 - flameLen * 0.35, 0.17);
+            const pFlameTip = bodyToScreen(-0.53 - flameLen, 0.24 + 0.03 * Math.sin(time * 4));
+            const pFlameTop = bodyToScreen(-0.53 - flameLen * 0.35, 0.35);
+            const pFlameBot = bodyToScreen(-0.53 - flameLen * 0.35, 0.13);
 
             const flameGrad = ctx.createLinearGradient(
                 pExhaustTip.x, pExhaustTip.y,
@@ -1495,7 +1003,7 @@ export default class WheelieBalanceGame extends BaseGame {
             ctx.closePath();
             ctx.fill();
 
-            const pCoreTip = bodyToScreen(-0.46 - flameLen * 0.52, 0.28);
+            const pCoreTip = bodyToScreen(-0.53 - flameLen * 0.52, 0.24);
             ctx.fillStyle = 'rgba(200, 245, 255, 0.92)';
             ctx.beginPath();
             ctx.moveTo(pExhaustTip.x, pExhaustTip.y - 3);
@@ -1508,10 +1016,21 @@ export default class WheelieBalanceGame extends BaseGame {
             for (let i = 0; i < 4; i++) {
                 const sparkDist = flameLen * (0.8 + i * 0.32);
                 const sparkYOffset = 0.08 * Math.sin(time * 6 + i * 2.1);
-                const pSpark = bodyToScreen(-0.46 - sparkDist, 0.28 + sparkYOffset);
+                const pSpark = bodyToScreen(-0.53 - sparkDist, 0.24 + sparkYOffset);
                 ctx.beginPath();
                 ctx.arc(pSpark.x, pSpark.y, Math.max(1, 3.2 - i * 0.6), 0, Math.PI * 2);
                 ctx.fill();
+            }
+            ctx.restore();
+            const near = clamp(1 - (roadY - pExhaustTip.y) / 60, 0, 1);
+            if (near > 0) {
+                ctx.save();
+                ctx.translate(pExhaustTip.x - 22, roadY + 4);
+                ctx.scale(58, 11);
+                ctx.globalAlpha = near;
+                ctx.fillStyle = heat;
+                ctx.fillRect(-1, -1, 2, 2);
+                ctx.restore();
             }
         }
     }
@@ -1539,7 +1058,7 @@ export default class WheelieBalanceGame extends BaseGame {
         ctx.clearRect(0, 0, this.w, this.h);
         ctx.setTransform(renderScale, 0, 0, renderScale, 0, 0);
         this._drawBackground(ctx, width, height);
-        this._drawCar(ctx);
+        this._drawSettled(ctx);
         this._drawHud(ctx, width);
         this._drawOverlay(ctx, width, height);
         ctx.setTransform(1, 0, 0, 1, 0, 0);

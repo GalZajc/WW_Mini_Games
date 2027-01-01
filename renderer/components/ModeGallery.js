@@ -177,7 +177,10 @@ export function modeGalleryMarkup({ gameName, prompt, modes, selectedMode }) {
 export function bindModeGallery(element, { onMode, onBack }) {
     const board = globalThis.window?.app?.currentConfig?._id === 'reromo-tetris' && !!element.querySelector('[data-mode="rectangular"]');
     globalThis.window?.api?.webGallery?.(board);
+    const shown = performance.now();
     const handler = event => {
+        // The second half of a double click on the game's card is not meant for what has just appeared under it.
+        if (event.detail > 1 && performance.now() - shown < 450) return;
         const back = event.target.closest('[data-mode-back]');
         if (back) {
             onBack?.();
