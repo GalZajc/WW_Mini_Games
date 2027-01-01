@@ -1,7 +1,7 @@
 import { BIRD, drawSprite } from '../../core/sprites.js';
 import { Beat } from '../flappy/beat.js';
 import { BaseGame } from '../../core/BaseGame.js';
-import { meadow } from '../../core/backdrop2d.js';
+import { forests } from '../../core/forests.js';
 import { SANS, SERIF, message, stats } from '../../core/scenery2d.js';
 import { requireFiniteNumber, requirePositiveNumber } from '../../core/SettingsValidation.js';
 
@@ -21,6 +21,7 @@ const FLAPPY_MODEL = Object.freeze({
 /** The greens of the original pipes. */
 const PIPE = Object.freeze({ green: '#73bf2e', light: '#d3f57e', bright: '#9be04a', dark: '#4c8d1c', deep: '#2f5f10', line: '#24470f' });
 /** Only for the eyes: the mouth of a pipe is a little wider than the pipe. */
+const WOODS = 4200; // length of a forest in pixels of the game
 const PIPE_LIP = Object.freeze({ out: 4, tall: 26 });
 
 /**
@@ -219,7 +220,7 @@ export default class FlappyBirdGame extends BaseGame {
         ctx.setTransform(1, 0, 0, 1, 0, 0);
         ctx.clearRect(0, 0, pixelWidth, pixelHeight);
 
-        this.scroll = (this.scroll || 0) + (this.phase === 'playing' ? Math.min(0.05, (performance.now() - (this.paintedAt ?? performance.now())) / 1000) * this.PIPE_SPEED * renderScale : 0); this.paintedAt = performance.now(); meadow(ctx, pixelWidth, pixelHeight, { x: this.scroll, t: performance.now() / 1000, ground: 0.93 });
+        this.scroll = (this.scroll || 0) + (this.phase === 'playing' ? Math.min(0.05, (performance.now() - (this.paintedAt ?? performance.now())) / 1000) * this.PIPE_SPEED * renderScale : 0); this.paintedAt = performance.now(); forests(ctx, pixelWidth, pixelHeight, { x: this.scroll, t: performance.now() / 1000, stage: this.scroll / renderScale / WOODS, better: !!this.settings.better });
         ctx.setTransform(renderScale, 0, 0, renderScale, 0, 0);
 
         // Pipes
@@ -260,7 +261,7 @@ export default class FlappyBirdGame extends BaseGame {
         const now = performance.now(), n = BIRD.frames, beat = this.beat ||= new Beat(); if (this.birdVel < (this.lastVel ?? 0) - 150) beat.press(); this.lastVel = this.birdVel;
         if (this.phase !== 'dead') beat.tick(Math.min(0.05, (now - (this.drawnAt ?? now)) / 1000)); this.drawnAt = now;
         ctx.save();
-        ctx.translate(this.birdX, this.birdY);
+        ctx.translate(this.birdX, this.birdY); const light = ctx.createRadialGradient(0, 0, this.BIRD_R * 0.6, 0, 0, this.BIRD_R * 2.7); light.addColorStop(0, 'rgba(255,252,235,.24)'); light.addColorStop(1, 'rgba(255,252,235,0)'); ctx.fillStyle = light; ctx.fillRect(-this.BIRD_R * 3, -this.BIRD_R * 3, this.BIRD_R * 6, this.BIRD_R * 6); // stands out in front of the trees
         ctx.rotate(this.birdRot);
         drawSprite(ctx, 'bird', BIRD, this.BIRD_R * 1.08, Math.floor(beat.part * n) % n);
         ctx.restore();
@@ -278,6 +279,7 @@ export default class FlappyBirdGame extends BaseGame {
 
     static getSettingsSchema() {
         return [
+            { key: 'better', label: 'Better Graphics (strong graphics card)', type: 'toggle', default: false },
             { key: 'gravity', label: 'Gravity',   type: 'range', min: 0.3, max: 2.0, step: 0.1, default: 1.0 },
             { key: 'gap',     label: 'Pipe Gap',   type: 'range', min: 80,  max: 400, step: 10,  default: 180 },
         ];

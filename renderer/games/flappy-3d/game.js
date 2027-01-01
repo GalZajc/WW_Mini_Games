@@ -1,4 +1,4 @@
-import { Sea } from '../../core/scenery3d.js';
+import { Canyon } from '../flappy/canyon.js';
 import { BaseGame } from '../../core/BaseGame.js';
 import { requireFiniteNumber, requirePositiveNumber } from '../../core/SettingsValidation.js';
 import * as THREE from '../../../node_modules/three/build/three.module.js';
@@ -86,6 +86,7 @@ export default class Flappy3DGame extends BaseGame {
             this._clearPillarsFromScene();
         }
 
+        this.world.reset();
         for (let i = 0; i < 18; i++) this._spawnPillar();
 
         this.birdMesh.position.copy(this.birdPos);
@@ -199,13 +200,13 @@ export default class Flappy3DGame extends BaseGame {
 
     _setupThree() {
         this.renderer = new THREE.WebGLRenderer({ canvas: this.canvas, antialias: true });
-        this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.5));
+        this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, this.settings.better ? 2 : 1.5));
         this.renderer.setSize(this.canvas.width, this.canvas.height);
         this.renderer.shadowMap.enabled = true;
         this.renderer.shadowMap.type    = THREE.PCFSoftShadowMap;
 
         this.scene            = new THREE.Scene();
-        this.world = new Sea(this.scene);
+        this.better = !!this.settings.better; this.world = new Canyon(this.scene, this.renderer, { spacing: this.ringDist, bend: this.maxSegmentTurn, better: this.better });
 
         this.camera = new THREE.PerspectiveCamera(70, this.canvas.width / this.canvas.height, 0.1, 1000);
 
@@ -247,7 +248,10 @@ export default class Flappy3DGame extends BaseGame {
 
     _spawnPillar() {
         const isFirst = this.pillars.length === 0;
-        if (!isFirst) this.lastSegYaw += (Math.random() * 2 - 1) * this.maxSegmentTurn;
+        if (!isFirst) { // the canyon must not run into its own earlier bends
+            let best = null; for (let i = 0; i < 24 && !(best?.free > 0); i++) { const yaw = this.lastSegYaw + (Math.random() * 2 - 1) * this.maxSegmentTurn, free = this.world.clear(this.lastPillarPos.x + Math.sin(yaw) * this.ringDist, this.lastPillarPos.z - Math.cos(yaw) * this.ringDist); if (!best || free > best.free) best = { yaw, free }; }
+            this.lastSegYaw = best.yaw;
+        }
 
         const segYaw = this.lastSegYaw;
         const posX   = this.lastPillarPos.x + Math.sin(segYaw)  * this.ringDist;
@@ -279,6 +283,7 @@ export default class Flappy3DGame extends BaseGame {
 
         this.pillars.push({ center, normal, ring, pillar, passed: false, prevSign: null, segYaw });
         this.lastPillarPos.copy(center);
+        this.world.add(posX, posZ);
     }
 
     _cullOldPillars() {
@@ -363,9 +368,9 @@ export default class Flappy3DGame extends BaseGame {
         }
 
         // Water
-        if (this.birdPos.y < this.birdRadius) {
-            this._die('Fell into the sea!'); return;
-        }
+        const place = this.world.at(this.birdPos.x, this.birdPos.z);
+        if (this.birdPos.y < place.ground + this.birdRadius) { this._die(place.ground > 0 ? 'Crashed on the river bank!' : 'Fell into the river!'); return; }
+        if (Math.abs(place.side) > place.free) { this._die('Crashed into the cliff!'); return; }
 
         // Collision
         this._checkHoopCollision();
@@ -748,7 +753,7 @@ export default class Flappy3DGame extends BaseGame {
 
     render() {
         if (!this.renderer || !this.scene || !this.camera) return;
-        this.pace.tick(); this.hoops.sort(this.pillars, this.camera);
+        this.pace.tick(); this.hoops.sort(this.pillars, this.camera); const now = performance.now(); this.world.tick(Math.min(0.05, (now - (this._drawn || now)) / 1000), this.camera, this.birdPos.x, this.birdPos.z); this._drawn = now; this.world.reflect(this.renderer, this.camera);
         this.renderer.render(this.scene, this.camera);
     }
 
@@ -764,6 +769,7 @@ export default class Flappy3DGame extends BaseGame {
         this._removeScoreDOM();
 
         if (!this.renderer) return;
+        this.world.dispose();
         this.scene.traverse(obj => {
             if (!obj.isMesh) return;
             obj.geometry?.dispose?.();
@@ -790,6 +796,7 @@ export default class Flappy3DGame extends BaseGame {
                     { value: 'rail',    label: 'Rail (Spline Path, Behind Yaw)' },
                 ],
             },
+            { key: 'better', label: 'Better Graphics (strong graphics card)', type: 'toggle', default: false },
             { key: 'sfxVolume',    label: 'SFX Volume',                  type: 'range', min: 0,   max: 1,   step: 0.05,  default: 1    },
             { key: 'mouseSens',    label: 'Mouse Sensitivity',           type: 'range', min: 0.001, max: 0.015, step: 0.001, default: 0.002 },
             { key: 'camStiffness', label: 'Camera Spring (Stiffness)',   type: 'range', min: 1,   max: 30,  step: 1,     default: 21   },

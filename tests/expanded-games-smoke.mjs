@@ -453,7 +453,7 @@ try {
     })()`);
     if (!wheelie.hasLifted || wheelie.distance < 100 || !wheelie.finite || !wheelie.powerUi
         || wheelie.displayedPower !== '115 kW'
-        || !wheelie.recordIgnoresPower || wheelie.settingsCount !== 16
+        || !wheelie.recordIgnoresPower || wheelie.settingsCount !== 17
         || wheelie.terrainSeed !== 12345 || wheelie.terrainBumps < 5 || wheelie.terrainVariation < 0.1
         || wheelie.throttleBindings.join(',') !== 'Space,0') {
         throw new Error(`Wheelie Balance integration failed: ${JSON.stringify(wheelie)}`);

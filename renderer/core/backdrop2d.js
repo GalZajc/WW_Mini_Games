@@ -1,4 +1,5 @@
 /** Painted backgrounds shared by the 2D games. Everything is drawn once per size and then only copied. */
+import { forests } from './forests.js';
 import { SERIF, SANS, foliage, glow, mixColour, seeded, sheet, tile, trunk, wrapped } from './scenery2d.js';
 
 export const INK = Object.freeze({ dark: '#2c180c', soft: '#6b4a30', cream: '#f4e4c4', dim: 'rgba(244,228,196,.62)', brass: '#dcae5e', good: '#4f7d36', goodLight: '#b4d777', bad: '#a8321f', badLight: '#ff9a7a', blue: '#264a6e' });
@@ -43,9 +44,9 @@ export function meadowLayers(h, ground = 0.82) {
         return { sky, clouds, hills, trees, field };
     });
 }
-/** Draws the park; x = camera in pixels, lift = how far the camera has risen, t = time for the clouds. */
-export function meadow(c, w, h, { x = 0, lift = 0, t = 0, ground = 0.82, field = true } = {}) {
-    const L = meadowLayers(h, ground); c.drawImage(L.sky, 0, 0, w, h); glow(c, w * 0.2, h * 0.52 + lift * 0.05, h * 0.6, 'rgba(255, 214, 130, .8)', 0.3); c.fillStyle = 'rgba(255,250,225,.92)'; c.beginPath(); c.arc(w * 0.2, h * 0.5 + lift * 0.05, h * 0.045, 0, 6.3); c.fill(); tile(c, L.clouds, x * 0.05 + t * 4, w, lift * 0.08); tile(c, L.hills, x * 0.12, w, lift * 0.16); tile(c, L.trees, x * 0.4, w, lift * 0.5); if (field) tile(c, L.field, x, w, lift);
+/** Draws a forest; x = camera in pixels, lift = how far the camera has risen, t = time for the clouds. */
+export function meadow(c, w, h, { x = 0, lift = 0, t = 0, ground = 0.82, field = true, stage = 0, better = false } = {}) {
+    forests(c, w, h, { x, lift, t, ground, near: field, stage, better });
 }
 
 /** Look of small HTML panels and buttons above the painted games. */

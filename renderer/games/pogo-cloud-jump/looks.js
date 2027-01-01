@@ -5,6 +5,7 @@ import { seeded, sheet } from '../../core/scenery2d.js';
 const UNIT = 36; // pixels of the game per unit of the sculpture (1.6 units from the hips to the crown)
 const EYES = [[0.217, 1.31], [0.48, 1.31]], EYE = 0.135; // middles and radius, in units; printed by tools/models/hopper.py
 const LEG = 3.4; // thickness of the legs
+const ARM = Object.freeze({ long: 31, shoulder: [3, -25], apart: 9, rest: [0.5, -0.62], bend: 0.35 }); // pixels; rest: angle of the front and back arm from hanging straight down
 const SPRING = Object.freeze({ turns: 7, wide: 12, wire: 3.6, tilt: 2.4 });
 
 function spring(ctx, top, bottom) {
@@ -13,8 +14,18 @@ function spring(ctx, top, bottom) {
     ctx.lineCap = 'round'; ctx.lineJoin = 'round'; for (let i = 1; i < 2 * turns; i += 2) { half(i, '#39424e'); half(i); } for (let i = 0; i < 2 * turns; i += 2) { half(i, '#39424e'); half(i); }
 }
 
+/** One arm: a black stick with an elbow and a hand. */
+function arm(ctx, x, angle) { const [, y] = ARM.shoulder, l = ARM.long / 2, a = angle, b = angle + ARM.bend, ex = x + Math.sin(a) * l, ey = y + Math.cos(a) * l, hx = ex + Math.sin(b) * l, hy = ey + Math.cos(b) * l; ctx.strokeStyle = ctx.fillStyle = '#14161b'; ctx.lineWidth = LEG; ctx.lineCap = ctx.lineJoin = 'round'; ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(ex, ey); ctx.lineTo(hx, hy); ctx.stroke(); ctx.beginPath(); ctx.arc(hx, hy, LEG * 0.95, 0, 7); ctx.fill(); }
+
+/** Arms that keep the angular momentum: in the air they turn against the body, on a plank they calm down. Only for the eye. */
+export class Arms {
+    constructor() { this.turn = 0; this.speed = 0; this.last = null; }
+    /** body: angle of the body; ratio: moment of inertia of the body divided by that of the arms. */
+    tick(dt, body, standing, ratio = 3.4) { const by = this.last === null ? 0 : body - this.last; this.last = body; if (dt <= 0) return this.turn; if (!standing) { const w = -(ratio + 1) * by / dt; this.speed += (w - this.speed) * Math.min(1, dt * 30); } else this.speed += (-60 * Math.atan2(Math.sin(this.turn), Math.cos(this.turn)) - 11 * this.speed) * dt; this.speed = Math.max(-26, Math.min(26, this.speed)); this.turn += this.speed * dt; return this.turn; }
+}
+
 /** hip, feet, tip: heights of the hips, the board and the tip of the spring below the middle of the hopper; knee: how far forward the knees are; rise: upward speed in m/s. */
-export function drawHopper(ctx, { hip, feet, tip, knee, rise = 0, crashed = false, time = 0 }) {
+export function drawHopper(ctx, { hip, feet, tip, knee, rise = 0, crashed = false, time = 0, arms = 0 }) {
     const middle = (hip + feet - 8) / 2;
     spring(ctx, feet + 6, tip - 4);
     // rubber foot; it touches the plank where the tip of the spring does
@@ -26,7 +37,7 @@ export function drawHopper(ctx, { hip, feet, tip, knee, rise = 0, crashed = fals
     const plate = ctx.createLinearGradient(0, feet, 0, feet + 5.5); plate.addColorStop(0, '#f4f7fa'); plate.addColorStop(0.45, '#aab4c0'); plate.addColorStop(1, '#66707d'); ctx.fillStyle = plate; ctx.strokeStyle = '#39424e'; ctx.lineWidth = 1.2; ctx.beginPath(); ctx.roundRect(-18, feet - 0.4, 36, 4.8, 2.2); ctx.fill(); ctx.stroke(); ctx.beginPath(); ctx.roundRect(-8, feet + 4, 16, 3.6, 1.6); ctx.fill(); ctx.stroke();
     ctx.fillStyle = '#ffc83a'; for (const x of [-15.2, 13.2]) { ctx.beginPath(); ctx.arc(x + 1, feet + 2, 1.1, 0, 7); ctx.fill(); }
     // the body swings a little against the movement
-    ctx.save(); ctx.translate(0, hip - 1); const pull = Math.max(-1, Math.min(1, rise / 9)); ctx.scale(1 - 0.035 * pull, 1 + 0.05 * pull); drawSprite(ctx, 'hopper', HOPPER, UNIT);
+    ctx.save(); ctx.translate(0, hip - 1); const pull = Math.max(-1, Math.min(1, rise / 9)), lift = crashed ? 0 : Math.max(0, -pull) * 1.5; ctx.scale(1 - 0.035 * pull, 1 + 0.05 * pull); arm(ctx, ARM.shoulder[0] - ARM.apart, ARM.rest[1] - lift + arms); drawSprite(ctx, 'hopper', HOPPER, UNIT); arm(ctx, ARM.shoulder[0] + ARM.apart, ARM.rest[0] + lift + arms);
     const blink = time % 3.7 > 3.57 && !crashed, r = EYE * UNIT;
     for (const [x, y] of EYES) {
         ctx.save(); ctx.translate(x * UNIT, -y * UNIT);

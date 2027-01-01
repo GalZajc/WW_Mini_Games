@@ -1,6 +1,7 @@
-import { inPixels, meadowLayers, plank as woodenPlank } from '../../core/backdrop2d.js';
-import { mixColour, stats, tile } from '../../core/scenery2d.js';
-import { drawHopper, drawHeavens, drawPad } from './looks.js';
+import { inPixels, plank as woodenPlank } from '../../core/backdrop2d.js';
+import { forests } from '../../core/forests.js';
+import { mixColour, stats } from '../../core/scenery2d.js';
+import { Arms, drawHopper, drawHeavens, drawPad } from './looks.js';
 import { BaseGame } from '../../core/BaseGame.js';
 import { requireFiniteNumber, requirePositiveNumber } from '../../core/SettingsValidation.js';
 
@@ -216,7 +217,10 @@ export default class PogoCloudJumpGame extends BaseGame {
         }
     }
 
+    getRecordSettings(settings = this.settings) { const { better, ...rules } = settings || {}; return rules; } // the looks do not separate records
+
     _resetRun(seed = makeSeed()) {
+        this.forest = (this.forest ?? -1) + 1; this.better = !!this.settings?.better; this.arms = null; this.armsAt = undefined; // every run starts in another forest
         this.seed = seed >>> 0;
         this.random = seededRandom(this.seed);
         this.phase = 'ready';
@@ -542,7 +546,7 @@ export default class PogoCloudJumpGame extends BaseGame {
 
         ctx.fillStyle = grad;
         ctx.fillRect(0, 0, width, height);
-        if (altitude < 90) inPixels(ctx, (w, h, k) => { const L = meadowLayers(h), up = altitude * MODEL.pixelsPerMetre * k; ctx.globalAlpha = 1 - Math.max(0, altitude - 45) / 45; tile(ctx, L.clouds, this.elapsed * 6, w, (up * 0.12) % (h * 0.9)); tile(ctx, L.clouds, 300 + this.elapsed * 9, w, (up * 0.12) % (h * 0.9) - h * 0.9); tile(ctx, L.hills, 0, w, up * 0.35 + h * 0.1); tile(ctx, L.trees, 240, w, up * 0.6 + h * 0.08); tile(ctx, L.field, 0, w, up * 0.8 + h * 0.07); ctx.globalAlpha = 1; });
+        if (altitude < 90) inPixels(ctx, (w, h, k) => { ctx.globalAlpha = 1 - Math.max(0, altitude - 45) / 45; forests(ctx, w, h, { x: (this.cameraX || 0) * k, lift: altitude * MODEL.pixelsPerMetre * k, t: this.elapsed, stage: this.forest, better: this.better }); ctx.globalAlpha = 1; });
 
         drawHeavens(ctx, width, height, altitude);
         if (altitude > 40) {
@@ -607,8 +611,9 @@ export default class PogoCloudJumpGame extends BaseGame {
 
         // Both knees bend forward when the legs are short and straighten when they are long.
         const extendRatio = Math.max(0, Math.min(1, (m.legLength - p.legBentLength) / Math.max(1e-4, p.legExtendedLength - p.legBentLength)));
+        const arms = this.arms ||= new Arms(), turn = arms.tick(Math.min(0.05, Math.max(0, this.elapsed - (this.armsAt ?? this.elapsed))), m.angle, m.compression > 1e-4); this.armsAt = this.elapsed;
         const currentSpringPixels = Math.max(12, (p.springRestLength - m.compression) * ppm);
-        drawHopper(ctx, { hip: hipY, feet: lowerCollarY, tip: lowerCollarY + currentSpringPixels, knee: 18 * (1 - extendRatio * 0.78), rise: m.vy || 0, crashed: isCrashed, time: this.elapsed });
+        drawHopper(ctx, { hip: hipY, feet: lowerCollarY, tip: lowerCollarY + currentSpringPixels, knee: 18 * (1 - extendRatio * 0.78), rise: m.vy || 0, crashed: isCrashed, time: this.elapsed, arms: turn * facing });
 
         // 8. CUTE TILT ARROW / BALANCE INDICATOR
         if (Math.abs(m.angle) > 0.08) {
@@ -779,6 +784,7 @@ export default class PogoCloudJumpGame extends BaseGame {
     static getSettingsSchema() {
         const d = POGO_CLOUD_JUMP_DEFAULTS;
         return [
+            { key: 'better', label: 'Better Graphics (strong graphics card)', type: 'toggle', default: false },
             { key: 'springStiffness', label: 'Spring stiffness [N/m]', type: 'range', min: 200, max: 3000, step: 20, default: d.springStiffness, group: 'Spring & legs' },
             { key: 'springRestLength', label: 'Spring rest length [m]', type: 'range', min: 0.2, max: 1.6, step: 0.02, default: d.springRestLength, group: 'Spring & legs' },
             { key: 'legBentLength', label: 'Bent leg length [m]', type: 'range', min: 0.05, max: 0.6, step: 0.01, default: d.legBentLength, group: 'Spring & legs' },

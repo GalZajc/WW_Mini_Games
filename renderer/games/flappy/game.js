@@ -169,7 +169,7 @@ export default class FlappyCollectionGame extends BaseGame {
         const info = MODE_INFO[mode];
         return {
             mode,
-            ...Object.fromEntries(info.GameClass.getSettingsSchema().map(setting => [
+            ...Object.fromEntries(info.GameClass.getSettingsSchema().filter(setting => setting.key !== 'better').map(setting => [ // the looks do not separate records
                 setting.key,
                 settings[`${info.prefix}_${setting.key}`] ?? setting.default,
             ])),

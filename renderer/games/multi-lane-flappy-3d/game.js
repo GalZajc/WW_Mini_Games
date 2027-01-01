@@ -1,4 +1,6 @@
-import { Sea } from '../../core/scenery3d.js';
+import { Canyon } from '../flappy/canyon.js';
+import { ROUTE } from '../flappy/river-route.js';
+import { SHAPES } from '../flappy/river-shapes.js';
 import { BaseGame } from '../../core/BaseGame.js';
 import * as THREE from '../../../node_modules/three/build/three.module.js';
 import { Hoops, Pace, makeBird, pipeMaterials } from '../flappy/looks.js';
@@ -72,13 +74,13 @@ export default class MultiLaneFlappy3DGame extends BaseGame {
 
     _setupThree() {
         this.renderer = new THREE.WebGLRenderer({ canvas: this.canvas, antialias: true });
-        this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.5));
+        this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, this.settings.better ? 2 : 1.5));
         this.renderer.setSize(this.canvas.width, this.canvas.height);
         this.renderer.shadowMap.enabled = true;
         this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 
         this.scene = new THREE.Scene();
-        this.world = new Sea(this.scene);
+        const wide = (this.laneCount - 1) * this.laneSpacing; this.world = new Canyon(this.scene, this.renderer, { spacing: this.rowSpacing, half: Math.max(26, wide / 2 + 17), better: !!this.settings.better, route: ROUTE }); this.world.shapes = SHAPES; this.world.reset(-55, Math.max(28, wide * 0.82 + 18) + 40);
         this.camera = new THREE.PerspectiveCamera(66, this.canvas.width / this.canvas.height, 0.1, 1200);
 
         const sun = new THREE.DirectionalLight(0xffeedd, 1.9);
@@ -154,6 +156,7 @@ export default class MultiLaneFlappy3DGame extends BaseGame {
             row.cells.push({ y, ring, pillar });
         }
         this.rows.push(row);
+        this.world.add(0, z);
     }
 
     _removeRow(row) {
@@ -332,6 +335,7 @@ export default class MultiLaneFlappy3DGame extends BaseGame {
     }
 
     render() {
+        if (!this.renderer) return; const now = performance.now(); this.world.tick(Math.min(0.05, (now - (this._drawn || now)) / 1000), this.camera, 0, this.travelZ); this._drawn = now; this.world.reflect(this.renderer, this.camera);
         this.pace.tick(); for (const row of this.rows) this.hoops.sort(row.cells, this.camera);
         this.renderer?.render(this.scene, this.camera);
     }
@@ -342,6 +346,7 @@ export default class MultiLaneFlappy3DGame extends BaseGame {
         this._gameOverOverlay?.remove();
         this._gameOverOverlay = null;
         if (!this.scene) return;
+        this.world.dispose();
         this.scene.traverse(obj => {
             if (!obj.isMesh && !obj.isLine) return;
             obj.geometry?.dispose?.();
@@ -364,6 +369,7 @@ export default class MultiLaneFlappy3DGame extends BaseGame {
                 key: 'laneCount', label: 'Number of Lanes', type: 'select', default: '2',
                 options: Array.from({ length: 8 }, (_, index) => ({ value: String(index + 1), label: String(index + 1) })),
             },
+            { key: 'better', label: 'Better Graphics (strong graphics card)', type: 'toggle', default: false },
             { key: 'sfxVolume', label: 'SFX Volume', type: 'range', min: 0, max: 1, step: 0.05, default: 0.5 },
             { key: 'gravity', label: 'Gravity', type: 'range', min: 10, max: 70, step: 2, default: 36 },
             { key: 'flapStrength', label: 'Flap Strength', type: 'range', min: 5, max: 32, step: 1, default: 15 },

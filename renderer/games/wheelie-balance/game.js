@@ -1,3 +1,4 @@
+import { verge } from '../../core/forests.js';
 import { SERIF, message, stats } from '../../core/scenery2d.js';
 import { PANEL, inPixels, meadow } from '../../core/backdrop2d.js';
 import { CAR, TYRE, drawSprite } from '../../core/sprites.js';
@@ -31,6 +32,7 @@ export const IN_GAME_POWER = Object.freeze({
     lowSpeedPowerFloor: 4.2,
 });
 
+const WOODS = 260; // length of a forest in metres
 const SIMULATION = Object.freeze({
     logicalHeight: 720,
     pixelsPerMetre: 91,
@@ -854,7 +856,7 @@ export default class WheelieBalanceGame extends BaseGame {
     }
 
     _drawBackground(ctx, width, height) {
-        inPixels(ctx, (w, h, k) => meadow(ctx, w, h, { x: this.cameraX * SIMULATION.pixelsPerMetre * k, ground: 0.8, t: performance.now() / 1000, field: false }));
+        inPixels(ctx, (w, h, k) => meadow(ctx, w, h, { x: this.cameraX * SIMULATION.pixelsPerMetre * k, ground: 0.84, t: performance.now() / 1000, field: false, stage: Math.max(0, this.cameraX) / WOODS, better: !!this.settings.better }));
         const surface = [];
         for (let logicalX = -SIMULATION.terrainRenderStepPixels;
             logicalX <= width + SIMULATION.terrainRenderStepPixels;
@@ -877,6 +879,7 @@ export default class WheelieBalanceGame extends BaseGame {
         ctx.lineTo(-10, height + 10);
         ctx.closePath();
         ctx.fill();
+        ctx.save(); ctx.clip(); const highest = Math.min(...surface.map(p => p.y)); inPixels(ctx, (w, h, k) => verge(ctx, w, h, { x: this.cameraX * SIMULATION.pixelsPerMetre * k, stage: Math.max(0, this.cameraX) / WOODS, top: Math.round(highest * k) })); ctx.restore();
 
         const asphalt = ctx.createLinearGradient(0, SIMULATION.groundScreenY - 30, 0, SIMULATION.groundScreenY + SIMULATION.roadThicknessPixels + 30); asphalt.addColorStop(0, '#6d6a68'); asphalt.addColorStop(0.5, '#4b4846'); asphalt.addColorStop(1, '#2f2c2b'); ctx.fillStyle = asphalt;
         ctx.beginPath();
@@ -1094,6 +1097,7 @@ export default class WheelieBalanceGame extends BaseGame {
     static getSettingsSchema() {
         const d = WHEELIE_DEFAULTS;
         return [
+            { key: 'better', label: 'Better Graphics (strong graphics card)', type: 'toggle', default: false },
             { key: 'gravity', label: 'Gravity [m/s²]', type: 'range', min: 3, max: 20, step: 0.05, default: d.gravity, group: 'World' },
             { key: 'rollingResistance', label: 'Rolling-resistance coefficient', type: 'range', min: 0, max: 0.12, step: 0.001, default: d.rollingResistance, group: 'Road and tyres' },
             { key: 'tireFriction', label: 'Rear tyre friction coefficient', type: 'range', min: 0.15, max: 2.4, step: 0.01, default: d.tireFriction, group: 'Road and tyres' },

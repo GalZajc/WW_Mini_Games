@@ -9,7 +9,7 @@ import { BIRD, CAR, TYRE } from '../../renderer/core/sprites.js';
 import { model } from '../../renderer/models/load.js';
 import { bodyMaterial, carGeometry } from '../../renderer/games/cliff-bumpers/car.js';
 
-const SHARP = 3; // drawn so many times larger and then reduced
+const SHARP = 4; // drawn so many times larger and then reduced
 
 export async function sprites() {
     const canvas = document.createElement('canvas'), R = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, preserveDrawingBuffer: true }), out = {}; R.toneMapping = THREE.ACESFilmicToneMapping; R.toneMappingExposure = 1.15; R.setClearColor(0, 0);
@@ -23,7 +23,7 @@ export async function sprites() {
     const light = (sky, key, at) => { const s = new THREE.Scene(); s.add(new THREE.HemisphereLight('#f2f8ff', '#a08a66', sky)); const d = new THREE.DirectionalLight('#fff2dc', key); d.position.set(...at); s.add(d); const rim = new THREE.DirectionalLight('#cfe6ff', 0.6); rim.position.set(at[0], 2, -at[2]); s.add(rim); return s; };
     { // the bird flies towards -z: seen from +x it looks to the right
         const s = light(1.55, 1.75, [5, 7, -4]), b = makeBird(1), [l, r] = b.userData.wings; s.add(b); const n = BIRD.frames;
-        out.bird = shoot(s, BIRD, [1, 0.16, -0.34], 208, n, i => { const a = Math.sin(i / n * Math.PI * 2) * 0.95 + 0.15, twist = Math.cos(i / n * Math.PI * 2) * 0.3; l.rotation.set(-twist, 0, -a); r.rotation.set(-twist, 0, a); });
+        out.bird = shoot(s, BIRD, [1, 0.16, -0.34], 288, n, i => { const p = i / n * Math.PI * 2, a = Math.sin(p) * 0.9 + 0.12, twist = Math.cos(p) * 0.3; l.rotation.set(-twist, 0, -a); r.rotation.set(-twist, 0, a); for (const w of [l, r]) w.userData.tip.rotation.z = 0.5 * Math.sin(p - 0.95) - 0.06; });
     }
     { // the car of Cliff Bumpers from its right side; the tail is short and bent up so that it clears the road on two wheels
         const around = new THREE.Scene(), ball = new THREE.Mesh(new THREE.SphereGeometry(20, 32, 16), new THREE.ShaderMaterial({ side: THREE.BackSide, vertexShader: 'varying vec3 v; void main(){ v = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }', fragmentShader: 'varying vec3 v; void main(){ float h = v.y; vec3 c = h > 0. ? mix(vec3(1.15, 1.1, 1.), vec3(.25, .5, .95), smoothstep(0., .6, h)) : mix(vec3(.3, .29, .27), vec3(.1), -h); c += vec3(4.5) * smoothstep(.1, .02, abs(h - .62)) * step(.2, v.x); gl_FragColor = vec4(c, 1.); }' })); around.add(ball);

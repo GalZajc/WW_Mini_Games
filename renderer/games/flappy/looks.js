@@ -4,8 +4,7 @@ import { mergeGeometries } from '../../../node_modules/three/examples/jsm/utils/
 import { model } from '../../models/load.js';
 import BIRD from '../../models/bird.js';
 import BIRD_FAR from '../../models/bird-far.js';
-import WING from '../../models/bird-wing.js';
-import WING_FAR from '../../models/bird-wing-far.js';
+import { HAND, downFeathers, featherLook, tailFeathers, wingFeathers } from './plumage.js';
 
 /** Hue of the plumage in each lane. */
 const PLUMAGE = [0.125, 0.0, 0.57, 0.33, 0.79, 0.49, 0.92, 0.66], OWN_HUE = 0.125;
@@ -31,14 +30,16 @@ function merged(parts) { const g = mergeGeometries(parts); parts.forEach(p => p.
 /** `radius`: of the body. `lane`: chooses the plumage. userData.wings: left and right, turned about z to flap. */
 export function makeBird(radius, { lane = 0, far = false } = {}) {
     const group = new THREE.Group(), look = new THREE.MeshPhongMaterial({ vertexColors: true, specular: 0x554a30, shininess: 28 }), hue = PLUMAGE[lane % PLUMAGE.length];
-    const shape = text => { const g = model(text).rotateY(Math.PI); if (hue !== OWN_HUE) dye(g, hue - OWN_HUE); return g; }, add = (g, to) => { const m = new THREE.Mesh(g, look); m.castShadow = true; to.add(m); return m; };
-    const bird = new THREE.Group(); bird.scale.setScalar(radius * 0.98); group.add(bird); add(shape(far ? BIRD_FAR : BIRD), bird); const feathers = shape(far ? WING_FAR : WING);
-    group.userData.wings = [-1, 1].map(side => { const wing = add(feathers, bird); wing.position.set(side * 0.74, 0.08, -0.02); wing.scale.x = -side; return wing; }); return group;
+    const dyed = g => { if (hue !== OWN_HUE) dye(g, hue - OWN_HUE); return g; }, add = (g, to, of = look) => { const m = new THREE.Mesh(g, of); m.castShadow = true; to.add(m); return m; };
+    const bird = new THREE.Group(), body = tailless(model(far ? BIRD_FAR : BIRD).rotateY(Math.PI)), quills = featherLook(), down = downFeathers(body, far ? 0.45 : 1); bird.scale.setScalar(radius * 0.98); group.add(bird); add(dyed(body), bird); add(dyed(down), bird, quills); add(dyed(tailFeathers()), bird, quills);
+    const [arm, hand] = wingFeathers().map(dyed); group.userData.wings = [-1, 1].map(side => { const wing = new THREE.Group(), flip = new THREE.Group(), tip = new THREE.Group(); wing.position.set(side * 0.72, 0.14, -0.12); flip.scale.x = side; tip.position.x = HAND; add(arm, flip, quills); add(hand, tip, quills); flip.add(tip); wing.add(flip); wing.userData.tip = tip; bird.add(wing); return wing; }); return group;
 }
+/** The sculpted tail sinks into the body; real feathers stand there. */
+function tailless(g) { const P = g.attributes.position; for (let i = 0; i < P.count; i++) if (P.getZ(i) > 0.84 && Math.hypot(P.getX(i), P.getY(i)) < 1.2 && P.getY(i) > -0.6) P.setXYZ(i, P.getX(i) * 0.5, P.getY(i) * 0.5, 0.8); return g; }
 /** Turns the hue of the feathers; beak, eyes and belly stay. */
 function dye(g, by) {
     const A = g.attributes.color, c = new THREE.Color(), v = {};
-    for (let i = 0; i < A.count; i++) { c.fromBufferAttribute(A, i).getHSL(v, THREE.SRGBColorSpace); if (v.h > 0.082 && v.h < 0.165 && v.s > 0.5 && v.l < 0.72) { c.setHSL((v.h + by + 1) % 1, v.s * 0.86, v.l, THREE.SRGBColorSpace); A.setXYZ(i, c.r, c.g, c.b); } }
+    for (let i = 0; i < A.count; i++) { c.fromBufferAttribute(A, i).getHSL(v, THREE.SRGBColorSpace); if (v.h > 0.05 && v.h < 0.17 && v.s > 0.5 && v.l < 0.78) { c.setHSL((v.h + by + 1) % 1, v.s * 0.86, v.l, THREE.SRGBColorSpace); A.setXYZ(i, c.r, c.g, c.b); } }
 }
 /** Hoops and poles in two kinds: fine ones near the camera, simple ones beyond `border`. */
 export class Hoops {

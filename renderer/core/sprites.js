@@ -1,5 +1,5 @@
 /** Pictures of sculptures for the 2D games, made by tools/models/sprites.js. w, h: size of the part shown, in units of the model; x, y: its middle. */
-export const BIRD = Object.freeze({ w: 4.2, h: 4.0, x: 0, y: 0.1, frames: 16 }); // 1 = radius of the body
+export const BIRD = Object.freeze({ w: 4.3, h: 4.9, x: 0, y: 0.15, frames: 16 }); // 1 = radius of the body
 export const HOPPER = Object.freeze({ w: 2.5, h: 2.1, x: 0.3, y: 0.7 }); // 0, 0: middle of the hips; made by tools/models/hopper.py
 export const CAR = Object.freeze({ w: 2.7, h: 0.9, x: 0, y: 0.38, tail: { from: 0.99, keep: 0.3, up: 0.14 } }); // m of Cliff Bumpers; x to the front, y above the road
 export const TYRE = Object.freeze({ w: 0.46, h: 0.46, x: 0, y: 0 });
