@@ -1,9 +1,9 @@
-/** How Pogo Jump looks: the alien on his pogo stick, the planks up in space and the sky there. No rules of the game are in here. */
-import { ALIEN, drawSprite } from '../../core/sprites.js';
+/** How Pogo Jump looks: the furry hopper on its spring board, the planks up in space and the sky there. No rules of the game are in here. */
+import { HOPPER, drawSprite } from '../../core/sprites.js';
 import { seeded, sheet } from '../../core/scenery2d.js';
 
-const UNIT = 47; // pixels of the game per unit of the sculpture (1.2 units from the hips to the crown)
-const EYES = [{ x: 0.172, y: 0.825, w: 0.062, h: 0.092, look: 0.045 }, { x: 0.395, y: 0.845, w: 0.034, h: 0.082, look: 0.012 }];
+const UNIT = 36; // pixels of the game per unit of the sculpture (1.6 units from the hips to the crown)
+const EYES = [[0.217, 1.31], [0.48, 1.31]], EYE = 0.135; // middles and radius, in units; printed by tools/models/hopper.py
 const SPRING = Object.freeze({ turns: 7, wide: 12, wire: 3.6, tilt: 2.4 });
 
 /** A round bar through the points: dark edge, colour, light along its upper side. */
@@ -12,7 +12,7 @@ function bar(ctx, points, width, [edge, colour, light]) {
 }
 function boot(ctx, x, y, [sole, skin, light]) {
     ctx.fillStyle = skin; ctx.strokeStyle = '#2b2f38'; ctx.lineWidth = 1.1; ctx.beginPath(); ctx.moveTo(x - 5.2, y - 9); ctx.lineTo(x + 3.6, y - 9); ctx.quadraticCurveTo(x + 4, y - 6.2, x + 7, y - 5.6); ctx.quadraticCurveTo(x + 10.4, y - 4.8, x + 10, y - 1.6); ctx.lineTo(x - 5.4, y - 1.6); ctx.closePath(); ctx.fill(); ctx.stroke();
-    ctx.fillStyle = light; ctx.beginPath(); ctx.ellipse(x + 5.6, y - 4.1, 2.9, 0.9, 0.3, 0, 7); ctx.fill(); ctx.fillStyle = sole; ctx.beginPath(); ctx.roundRect(x - 6, y - 2.2, 16.6, 2.6, 1.1); ctx.fill(); ctx.fillStyle = '#c6ced8'; ctx.beginPath(); ctx.roundRect(x - 5.8, y - 10.6, 10, 2.6, 1.2); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = light; ctx.beginPath(); ctx.ellipse(x + 5.6, y - 4.1, 2.9, 0.9, 0.3, 0, 7); ctx.fill(); ctx.fillStyle = sole; ctx.beginPath(); ctx.roundRect(x - 6, y - 2.2, 16.6, 2.6, 1.1); ctx.fill(); ctx.fillStyle = '#79c84a'; ctx.beginPath(); ctx.roundRect(x - 5.8, y - 10.6, 10, 2.6, 1.2); ctx.fill(); ctx.stroke();
 }
 function spring(ctx, top, bottom) {
     const { turns, wide, wire, tilt } = SPRING, n = 14, metal = ctx.createLinearGradient(-wide, 0, wide, 0); for (const [t, c] of [[0, '#6f7b8a'], [0.24, '#f7fafc'], [0.5, '#c3ccd7'], [0.78, '#8b97a6'], [1, '#56606d']]) metal.addColorStop(t, c);
@@ -20,27 +20,28 @@ function spring(ctx, top, bottom) {
     ctx.lineCap = 'round'; ctx.lineJoin = 'round'; for (let i = 1; i < 2 * turns; i += 2) { half(i, '#39424e'); half(i); } bar(ctx, [[0, top - 2], [0, bottom - 1]], 3.4, ['#39424e', '#8b97a6', '#eef3f7']); for (let i = 0; i < 2 * turns; i += 2) { half(i, '#39424e'); half(i); }
 }
 
-/** hip, feet, tip: heights of the hips, the board and the tip of the spring below the middle of the alien; knee: how far forward the knees are; rise: upward speed in m/s. */
-export function drawAlien(ctx, { hip, feet, tip, knee, rise = 0, crashed = false, time = 0 }) {
+/** hip, feet, tip: heights of the hips, the board and the tip of the spring below the middle of the hopper; knee: how far forward the knees are; rise: upward speed in m/s. */
+export function drawHopper(ctx, { hip, feet, tip, knee, rise = 0, crashed = false, time = 0 }) {
     const middle = (hip + feet - 8) / 2;
     spring(ctx, feet + 6, tip - 4);
     // rubber foot; it touches the plank where the tip of the spring does
     ctx.fillStyle = '#2b2f38'; ctx.beginPath(); ctx.roundRect(-7.5, tip - 3.2, 15, 6.7, 3); ctx.fill(); ctx.fillStyle = '#ff8a2a'; ctx.fillRect(-6.8, tip - 2.1, 13.6, 1.8); ctx.fillStyle = 'rgba(255,255,255,.45)'; ctx.fillRect(-5, tip - 2.1, 4, 1.8);
-    bar(ctx, [[-6, hip - 2], [-6 + knee * 0.82, middle], [-7, feet - 9]], 6.6, ['#12361f', '#1f7a45', '#3f9c62']);
-    boot(ctx, -8, feet, ['#23262e', '#d06a1c', '#f0a05c']);
-    bar(ctx, [[6, hip - 2], [6 + knee, middle], [5, feet - 9]], 7.6, ['#123f24', '#2fa35e', '#8fe0a8']);
-    ctx.fillStyle = '#c6ced8'; ctx.strokeStyle = '#39424e'; ctx.lineWidth = 1.1; ctx.beginPath(); ctx.arc(6 + knee + 0.6, middle, 3.7, 0, Math.PI * 2); ctx.fill(); ctx.stroke(); ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.arc(5.2 + knee + 0.4, middle - 1.2, 1.2, 0, 7); ctx.fill();
-    boot(ctx, 4, feet, ['#23262e', '#ff8a2a', '#ffd0a0']);
+    bar(ctx, [[-6, hip - 2], [-6 + knee * 0.82, middle], [-7, feet - 9]], 6.6, ['#123a1a', '#22702c', '#3f9346']);
+    boot(ctx, -8, feet, ['#4a2c12', '#c98a12', '#eebb4a']);
+    bar(ctx, [[6, hip - 2], [6 + knee, middle], [5, feet - 9]], 7.6, ['#14431d', '#2f8f3a', '#79c84a']);
+    boot(ctx, 4, feet, ['#4a2c12', '#f2b21c', '#ffe48a']);
     // the board the boots stand on, and the cup that holds the spring
     const plate = ctx.createLinearGradient(0, feet, 0, feet + 5.5); plate.addColorStop(0, '#f4f7fa'); plate.addColorStop(0.45, '#aab4c0'); plate.addColorStop(1, '#66707d'); ctx.fillStyle = plate; ctx.strokeStyle = '#39424e'; ctx.lineWidth = 1.2; ctx.beginPath(); ctx.roundRect(-18, feet - 0.4, 36, 4.8, 2.2); ctx.fill(); ctx.stroke(); ctx.beginPath(); ctx.roundRect(-8, feet + 4, 16, 3.6, 1.6); ctx.fill(); ctx.stroke();
     ctx.fillStyle = '#ffc83a'; for (const x of [-15.2, 13.2]) { ctx.beginPath(); ctx.arc(x + 1, feet + 2, 1.1, 0, 7); ctx.fill(); }
     // the body swings a little against the movement
-    ctx.save(); ctx.translate(0, hip - 1); const pull = Math.max(-1, Math.min(1, rise / 9)); ctx.scale(1 - 0.035 * pull, 1 + 0.05 * pull); drawSprite(ctx, 'alien', ALIEN, UNIT);
-    const blink = time % 3.7 > 3.57;
-    for (const e of EYES) {
-        ctx.save(); ctx.translate(e.x * UNIT, -e.y * UNIT); if (crashed) { const a = e.w * UNIT * 1.25; ctx.strokeStyle = '#a3222b'; ctx.lineWidth = 2; ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(-a, -a * 1.2); ctx.lineTo(a, a * 1.2); ctx.moveTo(a, -a * 1.2); ctx.lineTo(-a, a * 1.2); ctx.stroke(); ctx.restore(); continue; }
-        if (blink) { ctx.strokeStyle = '#8a6a12'; ctx.lineWidth = 1.7; ctx.lineCap = 'round'; ctx.beginPath(); ctx.arc(0, -e.h * UNIT * 0.6, e.w * UNIT * 1.7, 0.5, Math.PI - 0.5); ctx.stroke(); ctx.restore(); continue; }
-        ctx.translate(e.look * UNIT, -pull * 0.045 * UNIT); const w = e.w * UNIT, h = e.h * UNIT; ctx.fillStyle = '#17131f'; ctx.beginPath(); ctx.ellipse(0, 0, w, h, 0, 0, Math.PI * 2); ctx.fill(); ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.ellipse(w * 0.3, -h * 0.4, w * 0.38, h * 0.3, 0, 0, 7); ctx.fill(); ctx.globalAlpha = 0.75; ctx.beginPath(); ctx.ellipse(-w * 0.25, h * 0.45, w * 0.18, h * 0.13, 0, 0, 7); ctx.fill(); ctx.restore();
+    ctx.save(); ctx.translate(0, hip - 1); const pull = Math.max(-1, Math.min(1, rise / 9)); ctx.scale(1 - 0.035 * pull, 1 + 0.05 * pull); drawSprite(ctx, 'hopper', HOPPER, UNIT);
+    const blink = time % 3.7 > 3.57 && !crashed, r = EYE * UNIT;
+    for (const [x, y] of EYES) {
+        ctx.save(); ctx.translate(x * UNIT, -y * UNIT);
+        if (blink) { ctx.fillStyle = '#f2bd1c'; ctx.beginPath(); ctx.arc(0, 0, r + 0.5, 0, 7); ctx.fill(); ctx.strokeStyle = '#6e4c08'; ctx.lineWidth = 1.2; ctx.lineCap = 'round'; ctx.beginPath(); ctx.arc(0, -r * 0.5, r, 0.6, Math.PI - 0.6); ctx.stroke(); }
+        else if (crashed) { const a = r * 0.5; ctx.strokeStyle = '#a3222b'; ctx.lineWidth = 1.6; ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(-a, -a); ctx.lineTo(a, a); ctx.moveTo(a, -a); ctx.lineTo(-a, a); ctx.stroke(); }
+        else { ctx.translate(r * 0.34, -pull * r * 0.3); ctx.fillStyle = '#17131f'; ctx.beginPath(); ctx.arc(0, 0, r * 0.56, 0, 7); ctx.fill(); ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.arc(-r * 0.18, -r * 0.2, r * 0.18, 0, 7); ctx.fill(); }
+        ctx.restore();
     }
     ctx.restore();
 }

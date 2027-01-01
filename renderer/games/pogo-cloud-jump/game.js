@@ -1,6 +1,6 @@
 import { inPixels, meadowLayers, plank as woodenPlank } from '../../core/backdrop2d.js';
 import { mixColour, stats, tile } from '../../core/scenery2d.js';
-import { drawAlien, drawHeavens, drawPad } from './looks.js';
+import { drawHopper, drawHeavens, drawPad } from './looks.js';
 import { BaseGame } from '../../core/BaseGame.js';
 import { requireFiniteNumber, requirePositiveNumber } from '../../core/SettingsValidation.js';
 
@@ -608,7 +608,7 @@ export default class PogoCloudJumpGame extends BaseGame {
         // Both knees bend forward when the legs are short and straighten when they are long.
         const extendRatio = Math.max(0, Math.min(1, (m.legLength - p.legBentLength) / Math.max(1e-4, p.legExtendedLength - p.legBentLength)));
         const currentSpringPixels = Math.max(12, (p.springRestLength - m.compression) * ppm);
-        drawAlien(ctx, { hip: hipY, feet: lowerCollarY, tip: lowerCollarY + currentSpringPixels, knee: 18 * (1 - extendRatio * 0.78), rise: m.vy || 0, crashed: isCrashed, time: this.elapsed });
+        drawHopper(ctx, { hip: hipY, feet: lowerCollarY, tip: lowerCollarY + currentSpringPixels, knee: 18 * (1 - extendRatio * 0.78), rise: m.vy || 0, crashed: isCrashed, time: this.elapsed });
 
         // 8. CUTE TILT ARROW / BALANCE INDICATOR
         if (Math.abs(m.angle) > 0.08) {

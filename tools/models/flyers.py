@@ -1,4 +1,4 @@
-"""The bird of the Flappy games, the aeroplane of Sky Pilot and the alien of Pogo Jump. Run from the folder of the app:
+"""The bird of the Flappy games and the aeroplane of Sky Pilot. Run from the folder of the app:
    "C:/Program Files/Blender Foundation/Blender 5.2/blender.exe" -b --factory-startup -P tools/models/flyers.py -- [names]
 All look towards +z. The bird's body has the radius 1, the wing starts at 0 and lies along +x."""
 import os, sys
@@ -70,23 +70,5 @@ def skyplane():
         return tint(C, w, skin & (h < -0.62) & (z > 0.42) & (z < 0.56))
     save('skyplane', c, (-2.55, -1.2, -2.65), (2.55, 1.25, 1.85), 0.029, 11000, 0.6, 0.3, paint, edge=38)
 
-@model
-def alien():
-    # the middle of the hips is 0; 1 = 50 pixels of Pogo Jump before it is scaled
-    c = Clay(0.05); y, g, l, s, o = '#ffd21f', '#2fa35e', '#dff7d8', '#c6ced8', '#ff8a2a'
-    c.ball((0, 0.66, 0.0), (0.42, 0.47, 0.42), y, 0.1).ball((0, 0.92, -0.03), (0.33, 0.27, 0.33), y, 0.12).path([(0, 0.56, 0.28), (0, 0.55, 0.52), (0, 0.57, 0.68)], [0.19, 0.125, 0.155], y, 0.1).ball((0, 0.575, 0.75), (0.185, 0.185, 0.06), o, 0.03).cut((0, 0.58, 0.83), (0.12, 0.12, 0.13))
-    c.ball((0.2, 0.83, 0.29), (0.155, 0.19, 0.13), '#ffffff', 0.012, (-8, 24, 0))
-    c.path([(0.13, 1.12, -0.04), (0.2, 1.32, -0.1), (0.3, 1.43, -0.06)], [0.035, 0.024, 0.02], y, 0.03).ball((0.31, 1.46, -0.05), 0.075, '#7dff9a', 0.01)
-    # suit, collar ring, belt, pack with two bottles
-    c.path([(0, 0.06, 0), (0, 0.3, 0)], [0.36, 0.37], g, 0.08, (1, 1, 0.93)).ball((0, 0.4, 0), (0.43, 0.065, 0.42), s, 0.015).ball((0, 0.06, 0), (0.385, 0.05, 0.365), '#3a4350', 0.01).box((0, 0.065, 0.35), (0.08, 0.055, 0.03), '#ffc83a', 0.008, None, 0.015)
-    c.box((0, 0.3, -0.42), (0.21, 0.2, 0.09), s, 0.02, None, 0.05).limb((0.13, 0.14, -0.53), (0.13, 0.48, -0.53), 0.1, 0.1, o, 0.012).ball((0.13, 0.6, -0.53), (0.045, 0.05, 0.045), '#3a4350', 0.01).path([(0.2, 0.5, -0.45), (0.37, 0.5, -0.25), (0.36, 0.38, -0.02)], [0.03, 0.03, 0.03], '#3a4350', 0.01)
-    # arms bent forward, gloves
-    c.path([(0.34, 0.27, 0.02), (0.53, 0.1, 0.1), (0.43, 0.13, 0.38)], [0.11, 0.095, 0.08], g, 0.04).limb((0.45, 0.125, 0.31), (0.43, 0.13, 0.37), 0.1, 0.1, s, 0.01).ball((0.42, 0.15, 0.47), (0.105, 0.1, 0.11), '#f4f6f8', 0.02).ball((0.34, 0.22, 0.47), (0.04, 0.065, 0.045), '#f4f6f8', 0.02)
-    c.limb((0.16, 0.02, 0), (0.17, -0.06, 0.02), 0.15, 0.13, g, 0.05)
-    def paint(P, C, _):
-        x, h, z = np.abs(P[:, 0]), P[:, 1], P[:, 2]; C = tint(C, l, like(C, g) & (x < 0.42) & (((h > 0.13) & (h < 0.185)) | ((h > 0.255) & (h < 0.31)))); C = tint(C, '#ffab2e', like(C, y) & (((x - 0.33) / 0.1) ** 2 + ((h - 0.6) / 0.07) ** 2 < 1) & (z > 0))
-        for a, b, t in ((0.1, 1.02, 0.055), (0.24, 0.98, 0.04), (0.06, 0.88, 0.035)): C = tint(C, '#eeb010', like(C, y) & ((x - a) ** 2 + (h - b) ** 2 < t ** 2) & (z < -0.1))
-        return C
-    save('alien', c, (-0.75, -0.3, -0.75), (0.75, 1.65, 0.95), 0.0135, 12000, 0.62, 0.16, paint, edge=42)
 
 for n in (sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else []) or list(M): M[n]()
