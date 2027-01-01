@@ -228,12 +228,12 @@ try {
         const game = window.app.currentGame.child;
         const before = game.birds.map(bird => ({
             color: Array.from(bird.mesh.children[0].children[0].geometry.attributes.color.array.slice(0, 30)).join(),
-            emissive: bird.mesh.userData.bodyMaterial.emissive.getHex(),
+            emissive: bird.mesh.children[0].children[0].material.emissive.getHex(),
         }));
         game._failLane(game.birds[0], null);
         const after = game.birds.map(bird => ({
             color: Array.from(bird.mesh.children[0].children[0].geometry.attributes.color.array.slice(0, 30)).join(),
-            emissive: bird.mesh.userData.bodyMaterial.emissive.getHex(),
+            emissive: bird.mesh.children[0].children[0].material.emissive.getHex(),
         }));
         return {
             phase: game.phase,
