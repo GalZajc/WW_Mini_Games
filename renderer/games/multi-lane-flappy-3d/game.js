@@ -2,6 +2,7 @@ import { Sea } from '../../core/scenery3d.js';
 import { BaseGame } from '../../core/BaseGame.js';
 import * as THREE from '../../../node_modules/three/build/three.module.js';
 import { Hoops, Pace, makeBird, pipeMaterials } from '../flappy/looks.js';
+import { Beat } from '../flappy/beat.js';
 import { requireFiniteNumber, requireInteger, requirePositiveNumber } from '../../core/SettingsValidation.js';
 
 const LANE_KEYS = ['Q', 'W', 'E', 'R', 'T', 'Z', 'U', 'I'];
@@ -126,7 +127,7 @@ export default class MultiLaneFlappy3DGame extends BaseGame {
                 velocityY: 0,
                 alive: true,
                 score: 0,
-                lastFlapAt: -10,
+                beat: new Beat(),
             });
         }
     }
@@ -170,15 +171,13 @@ export default class MultiLaneFlappy3DGame extends BaseGame {
             const bird = this.birds[lane];
             if (bird.alive && this.input.isActionJustDown(`lane${lane + 1}`)) {
                 bird.velocityY = this.flapStrength;
-                bird.lastFlapAt = performance.now() / 1000;
+                bird.beat.press();
                 this.audio.playBeep(390 + lane * 34, 0.035, 0.075 * this.sfxVolume);
             }
         }
 
         const previousZ = this.travelZ;
         this.travelZ -= this.speed * dt;
-        const now = performance.now() / 1000;
-
         for (const bird of this.birds) {
             bird.mesh.position.z = this.travelZ;
             if (!bird.alive) continue;
@@ -188,10 +187,7 @@ export default class MultiLaneFlappy3DGame extends BaseGame {
             bird.mesh.position.y = bird.y;
             bird.mesh.rotation.x = Math.atan2(bird.velocityY, this.speed);
 
-            const flapPhase = Math.min(1, Math.max(0, 1 - (now - bird.lastFlapAt) * 5));
-            const wingAngle = Math.sin(now * 14) * 0.18 + flapPhase * 0.85;
-            bird.mesh.userData.wings[0].rotation.z = wingAngle;
-            bird.mesh.userData.wings[1].rotation.z = -wingAngle;
+            bird.beat.tick(dt); bird.beat.pose(bird.mesh.userData.wings);
 
             if (bird.y < this.birdRadius) {
                 bird.y = this.birdRadius;

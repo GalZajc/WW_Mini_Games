@@ -4,20 +4,13 @@ import { seeded, sheet } from '../../core/scenery2d.js';
 
 const UNIT = 36; // pixels of the game per unit of the sculpture (1.6 units from the hips to the crown)
 const EYES = [[0.217, 1.31], [0.48, 1.31]], EYE = 0.135; // middles and radius, in units; printed by tools/models/hopper.py
+const LEG = 3.4; // thickness of the legs
 const SPRING = Object.freeze({ turns: 7, wide: 12, wire: 3.6, tilt: 2.4 });
 
-/** A round bar through the points: dark edge, colour, light along its upper side. */
-function bar(ctx, points, width, [edge, colour, light]) {
-    ctx.lineCap = ctx.lineJoin = 'round'; for (const [w, c, dx, dy] of [[width + 2.2, edge, 0, 0], [width, colour, 0, 0], [width * 0.3, light, -width * 0.16, -width * 0.2]]) { ctx.strokeStyle = c; ctx.lineWidth = w; ctx.beginPath(); points.forEach(([x, y], i) => i ? ctx.lineTo(x + dx, y + dy) : ctx.moveTo(x + dx, y + dy)); ctx.stroke(); }
-}
-function boot(ctx, x, y, [sole, skin, light]) {
-    ctx.fillStyle = skin; ctx.strokeStyle = '#2b2f38'; ctx.lineWidth = 1.1; ctx.beginPath(); ctx.moveTo(x - 5.2, y - 9); ctx.lineTo(x + 3.6, y - 9); ctx.quadraticCurveTo(x + 4, y - 6.2, x + 7, y - 5.6); ctx.quadraticCurveTo(x + 10.4, y - 4.8, x + 10, y - 1.6); ctx.lineTo(x - 5.4, y - 1.6); ctx.closePath(); ctx.fill(); ctx.stroke();
-    ctx.fillStyle = light; ctx.beginPath(); ctx.ellipse(x + 5.6, y - 4.1, 2.9, 0.9, 0.3, 0, 7); ctx.fill(); ctx.fillStyle = sole; ctx.beginPath(); ctx.roundRect(x - 6, y - 2.2, 16.6, 2.6, 1.1); ctx.fill(); ctx.fillStyle = '#79c84a'; ctx.beginPath(); ctx.roundRect(x - 5.8, y - 10.6, 10, 2.6, 1.2); ctx.fill(); ctx.stroke();
-}
 function spring(ctx, top, bottom) {
     const { turns, wide, wire, tilt } = SPRING, n = 14, metal = ctx.createLinearGradient(-wide, 0, wide, 0); for (const [t, c] of [[0, '#6f7b8a'], [0.24, '#f7fafc'], [0.5, '#c3ccd7'], [0.78, '#8b97a6'], [1, '#56606d']]) metal.addColorStop(t, c);
     const half = (i, edge) => { ctx.beginPath(); for (let j = 0; j <= n; j++) { const a = (i + j / n) * Math.PI, t = (i + j / n) / (2 * turns); const x = Math.cos(a) * wide, y = top + (bottom - top) * t + Math.sin(a) * tilt; j ? ctx.lineTo(x, y) : ctx.moveTo(x, y); } ctx.lineWidth = wire + (edge ? 1.8 : 0); ctx.strokeStyle = edge || (i % 2 ? '#7d8998' : metal); ctx.stroke(); };
-    ctx.lineCap = 'round'; ctx.lineJoin = 'round'; for (let i = 1; i < 2 * turns; i += 2) { half(i, '#39424e'); half(i); } bar(ctx, [[0, top - 2], [0, bottom - 1]], 3.4, ['#39424e', '#8b97a6', '#eef3f7']); for (let i = 0; i < 2 * turns; i += 2) { half(i, '#39424e'); half(i); }
+    ctx.lineCap = 'round'; ctx.lineJoin = 'round'; for (let i = 1; i < 2 * turns; i += 2) { half(i, '#39424e'); half(i); } for (let i = 0; i < 2 * turns; i += 2) { half(i, '#39424e'); half(i); }
 }
 
 /** hip, feet, tip: heights of the hips, the board and the tip of the spring below the middle of the hopper; knee: how far forward the knees are; rise: upward speed in m/s. */
@@ -26,11 +19,10 @@ export function drawHopper(ctx, { hip, feet, tip, knee, rise = 0, crashed = fals
     spring(ctx, feet + 6, tip - 4);
     // rubber foot; it touches the plank where the tip of the spring does
     ctx.fillStyle = '#2b2f38'; ctx.beginPath(); ctx.roundRect(-7.5, tip - 3.2, 15, 6.7, 3); ctx.fill(); ctx.fillStyle = '#ff8a2a'; ctx.fillRect(-6.8, tip - 2.1, 13.6, 1.8); ctx.fillStyle = 'rgba(255,255,255,.45)'; ctx.fillRect(-5, tip - 2.1, 4, 1.8);
-    bar(ctx, [[-6, hip - 2], [-6 + knee * 0.82, middle], [-7, feet - 9]], 6.6, ['#123a1a', '#22702c', '#3f9346']);
-    boot(ctx, -8, feet, ['#4a2c12', '#c98a12', '#eebb4a']);
-    bar(ctx, [[6, hip - 2], [6 + knee, middle], [5, feet - 9]], 7.6, ['#14431d', '#2f8f3a', '#79c84a']);
-    boot(ctx, 4, feet, ['#4a2c12', '#f2b21c', '#ffe48a']);
-    // the board the boots stand on, and the cup that holds the spring
+    // legs: plain black sticks with flat feet
+    ctx.strokeStyle = '#14161b'; ctx.lineWidth = LEG; ctx.lineCap = ctx.lineJoin = 'round';
+    for (const x of [-7, 6]) { ctx.beginPath(); ctx.moveTo(x, hip - 4); ctx.lineTo(x + knee, middle); ctx.lineTo(x, feet - LEG / 2 - 0.6); ctx.lineTo(x + 7, feet - LEG / 2 - 0.6); ctx.stroke(); }
+    // the board he stands on, and the cup that holds the spring
     const plate = ctx.createLinearGradient(0, feet, 0, feet + 5.5); plate.addColorStop(0, '#f4f7fa'); plate.addColorStop(0.45, '#aab4c0'); plate.addColorStop(1, '#66707d'); ctx.fillStyle = plate; ctx.strokeStyle = '#39424e'; ctx.lineWidth = 1.2; ctx.beginPath(); ctx.roundRect(-18, feet - 0.4, 36, 4.8, 2.2); ctx.fill(); ctx.stroke(); ctx.beginPath(); ctx.roundRect(-8, feet + 4, 16, 3.6, 1.6); ctx.fill(); ctx.stroke();
     ctx.fillStyle = '#ffc83a'; for (const x of [-15.2, 13.2]) { ctx.beginPath(); ctx.arc(x + 1, feet + 2, 1.1, 0, 7); ctx.fill(); }
     // the body swings a little against the movement

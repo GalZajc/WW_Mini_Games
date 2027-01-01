@@ -3,6 +3,7 @@ import { BaseGame } from '../../core/BaseGame.js';
 import { requireFiniteNumber, requirePositiveNumber } from '../../core/SettingsValidation.js';
 import * as THREE from '../../../node_modules/three/build/three.module.js';
 import { Hoops, Pace, makeBird, pipeMaterials } from '../flappy/looks.js';
+import { Beat } from '../flappy/beat.js';
 
 /**
  * Hoop Glider 3D — Flappy Bird in proper 3D with Three.js
@@ -231,7 +232,7 @@ export default class Flappy3DGame extends BaseGame {
         // Wings: left (-X) and right (+X), horizontal
         // Tail: at +Z (behind)
 
-        this.birdMesh = makeBird(this.birdRadius); this.birdMesh.rotation.order = 'YXZ'; [this.wingL, this.wingR] = this.birdMesh.userData.wings;
+        this.birdMesh = makeBird(this.birdRadius); this.birdMesh.rotation.order = 'YXZ'; this.beat = new Beat(); [this.wingL, this.wingR] = this.birdMesh.userData.wings;
         this.scene.add(this.birdMesh);
 
         // Shared geometry / materials
@@ -327,7 +328,7 @@ export default class Flappy3DGame extends BaseGame {
 
         // Flap
         if (this.input.isKeyJustDown('Space') || this.input.isMouseJustDown(0)) {
-            this.birdVelY = this.flapStrength;
+            this.birdVelY = this.flapStrength; this.beat.press();
             this.audio.playBeep(440, 0.04, 0.10 * this.sfxVolume);
         }
 
@@ -352,9 +353,7 @@ export default class Flappy3DGame extends BaseGame {
         this.birdMesh.position.copy(this.birdPos);
 
         // Wing flap
-        const t = Date.now() / 110;
-        if (this.wingL) this.wingL.rotation.z =  Math.sin(t) * 0.5;
-        if (this.wingR) this.wingR.rotation.z = -Math.sin(t) * 0.5;
+        this.beat.tick(dt); this.beat.pose(this.birdMesh.userData.wings);
 
         // Shadow follows bird
         if (this.sunLight) {

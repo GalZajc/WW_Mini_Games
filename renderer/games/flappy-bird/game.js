@@ -1,4 +1,5 @@
 import { BIRD, drawSprite } from '../../core/sprites.js';
+import { Beat } from '../flappy/beat.js';
 import { BaseGame } from '../../core/BaseGame.js';
 import { meadow } from '../../core/backdrop2d.js';
 import { SANS, SERIF, message, stats } from '../../core/scenery2d.js';
@@ -256,13 +257,12 @@ export default class FlappyBirdGame extends BaseGame {
     }
 
     _drawBird(ctx) {
-        // One beat of the wings after each flap, then they glide; before the start they beat calmly.
-        const now = performance.now(), n = BIRD.frames; if (this.birdVel < (this.lastVel ?? 0) - 150) this.flapAt = now; this.lastVel = this.birdVel;
-        const beat = (now - (this.flapAt ?? -1e9)) / 330, turn = this.phase === 'ready' ? now / 620 % 1 : this.phase === 'dead' ? 0.3 : beat < 1 ? (0.25 + beat) % 1 : 0.25 + 0.05 * Math.sin(now / 160);
+        const now = performance.now(), n = BIRD.frames, beat = this.beat ||= new Beat(); if (this.birdVel < (this.lastVel ?? 0) - 150) beat.press(); this.lastVel = this.birdVel;
+        if (this.phase !== 'dead') beat.tick(Math.min(0.05, (now - (this.drawnAt ?? now)) / 1000)); this.drawnAt = now;
         ctx.save();
         ctx.translate(this.birdX, this.birdY);
         ctx.rotate(this.birdRot);
-        drawSprite(ctx, 'bird', BIRD, this.BIRD_R * 1.08, Math.floor(turn * n) % n);
+        drawSprite(ctx, 'bird', BIRD, this.BIRD_R * 1.08, Math.floor(beat.part * n) % n);
         ctx.restore();
     }
 
