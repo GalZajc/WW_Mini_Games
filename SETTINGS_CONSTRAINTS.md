@@ -361,7 +361,8 @@ Načina `Classic Run` in `Canyon Run 3D` imata ločene nastavitve in ločene rek
   ovir med prepadi ali policami je nenegativno, 0 pomeni, da jih ni. Če v
   stranskem pogledu ni ne jat ne prepadov, veljajo prejšnja pravila in
   upoštevajo se tudi prejšnji rekordi. Število stez je celo in vsaj 2, čas
-  menjave steze je strogo pozitiven, prirastek hitrosti je nenegativen.
+  menjave steze je strogo pozitiven, prirastek hitrosti je nenegativen. DAS in
+  ARR sta nenegativna (ARR 0 pomeni takoj do roba) in ne ločujeta rekordov.
 
 Hitrost teka, gravitacija, začetna hitrost skoka in srednji razmik ovir so
   strogo pozitivni; standardni odklon razmikov je nenegativen. Zgornjih meja

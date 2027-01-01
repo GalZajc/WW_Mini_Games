@@ -7,8 +7,12 @@ import PTERO_FAR from '../../models/pterosaur-far.js';
 
 /** A dark line around a shape: the same shape again, `wide` m thicker and seen from within. */
 export function outlined(wide) { const M = new THREE.MeshLambertMaterial({ side: THREE.BackSide, fog: false }); M.customProgramCacheKey = () => `dino-line-${wide}`; M.onBeforeCompile = s => { s.vertexShader = s.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>\n transformed += normalize(objectNormal) * ${wide.toFixed(4)};`); s.fragmentShader = s.fragmentShader.replace('#include <opaque_fragment>', 'outgoingLight = vec3(.012, .016, .03);\n#include <opaque_fragment>'); }; return M; }
-/** Makes a material brighter by `lift.value`. */
-export function lifted(M, lift) { const own = M.onBeforeCompile, key = M.customProgramCacheKey?.() || ''; M.customProgramCacheKey = () => `lift-${key}`; M.onBeforeCompile = (s, r) => { own?.call(M, s, r); s.uniforms.lift = lift; s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\n uniform float lift;').replace('#include <opaque_fragment>', 'outgoingLight *= lift;\n#include <opaque_fragment>'); }; return M; }
+/** Other colours for a shape: every corner goes from `dark` to `bright` by its own lightness, chosen by hue. pick(h, s, l) gives [dark, bright] or nothing, which keeps the colour. */
+export function recoloured(G, pick) {
+    const C = G.attributes.color, c = new THREE.Color(), a = new THREE.Color(), b = new THREE.Color(), q = {}; for (let i = 0; i < C.count; i++) { c.setRGB(C.getX(i), C.getY(i), C.getZ(i)).getHSL(q, THREE.SRGBColorSpace); const two = pick(q.h, q.s, q.l); if (!two) continue; a.set(two[0]).lerp(b.set(two[1]), clamp((q.l - two[2]) / (two[3] - two[2]))); C.setXYZ(i, a.r, a.g, a.b); } C.needsUpdate = true; return G;
+}
+/** Makes a material brighter by `lift.value` and keeps its own colours in any light, so that it also glows warm in the evening and at night. */
+export function lifted(M, lift) { const own = M.onBeforeCompile, key = M.customProgramCacheKey?.() || ''; M.customProgramCacheKey = () => `lift-${key}`; M.onBeforeCompile = (s, r) => { own?.call(M, s, r); s.uniforms.lift = lift; s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\n uniform float lift;').replace('#include <opaque_fragment>', '{ vec3 w = vec3(.3, .59, .11); float shade = dot(outgoingLight, w) / max(dot(diffuseColor.rgb, w), .001) * lift; outgoingLight = diffuseColor.rgb * (.42 + .62 * min(shade, 1.35)); }\n#include <opaque_fragment>'); }; return M; }
 
 const mix = (a, b, t) => a + (b - a) * t, clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), smooth = (a, b, v) => { const u = clamp((v - a) / (b - a)); return u * u * (3 - 2 * u); };
 
@@ -41,8 +45,8 @@ function weigh(G) {
 /** The hero. `pose` is called once a picture; feet follow paths over the ground and the legs bend to reach them. */
 export class Rex {
     /** line: m of dark outline, 0 none; lift: how much brighter than the land. */
-    constructor({ line = 0, lift = null } = {}) {
-        const G = weigh(model(TREX)), bones = {}; for (const name of NAMES) { const [parent, x, y, z] = BONES[name], b = bones[name] = new THREE.Bone(); if (parent) { const q = BONES[parent]; b.position.set(x - q[1], y - q[2], z - q[3]); bones[parent].add(b); } else b.position.set(x, y, z); }
+    constructor({ line = 0, lift = null, paint = null } = {}) {
+        const G = weigh(paint ? recoloured(model(TREX), paint) : model(TREX)), bones = {}; for (const name of NAMES) { const [parent, x, y, z] = BONES[name], b = bones[name] = new THREE.Bone(); if (parent) { const q = BONES[parent]; b.position.set(x - q[1], y - q[2], z - q[3]); bones[parent].add(b); } else b.position.set(x, y, z); }
         this.bones = bones; this.material = new THREE.MeshLambertMaterial({ vertexColors: true }); this.mesh = new THREE.SkinnedMesh(G, this.material); this.mesh.add(bones.hips); this.mesh.updateMatrixWorld(true); this.mesh.bind(new THREE.Skeleton(NAMES.map(n => bones[n]))); this.mesh.castShadow = true; this.mesh.frustumCulled = false;
         this.mesh.rotation.y = Math.PI / 2; this.body = new THREE.Group(); this.body.add(this.mesh); if (lift) lifted(this.material, lift);
         if (line) { this.ink = outlined(line); const o = this.inked = new THREE.SkinnedMesh(G, this.ink); o.bind(this.mesh.skeleton, this.mesh.bindMatrix); o.frustumCulled = false; this.mesh.add(o); } this.reset();
@@ -98,8 +102,8 @@ function outline() {
 }
 export class Flock {
     /** detail: 2 the whole sculpture, 1 fewer triangles, 0 a mere outline for the distance. */
-    constructor(most, detail = 2, { line = 0, lift = null, veil = null } = {}) {
-        const G = this.geometry = detail ? model(detail > 1 ? PTERO : PTERO_FAR) : outline(); this.phase = new THREE.InstancedBufferAttribute(new Float32Array(most), 1); G.setAttribute('phase', this.phase); this.material = flapping(new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide })); if (lift) lifted(this.material, lift); if (veil) { const own = this.material.onBeforeCompile; this.material.customProgramCacheKey = () => 'flap-veil'; this.material.onBeforeCompile = (s, r) => { own.call(this.material, s, r); veil(s); }; } this.depth = flapping(new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, side: THREE.DoubleSide }));
+    constructor(most, detail = 2, { line = 0, lift = null, veil = null, paint = null } = {}) {
+        const G = this.geometry = detail ? model(detail > 1 ? PTERO : PTERO_FAR) : outline(); if (paint) recoloured(G, paint); this.phase = new THREE.InstancedBufferAttribute(new Float32Array(most), 1); G.setAttribute('phase', this.phase); this.material = flapping(new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide })); if (lift) lifted(this.material, lift); if (veil) { const own = this.material.onBeforeCompile; this.material.customProgramCacheKey = () => 'flap-veil'; this.material.onBeforeCompile = (s, r) => { own.call(this.material, s, r); veil(s); }; } this.depth = flapping(new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, side: THREE.DoubleSide }));
         this.mesh = new THREE.InstancedMesh(G, this.material, most); this.mesh.customDepthMaterial = this.depth; this.mesh.castShadow = true; this.mesh.frustumCulled = false; this.mesh.count = 0; this.most = most; if (line) { this.ink = flapping(outlined(line)); const o = this.inked = new THREE.InstancedMesh(G, this.ink, most); o.instanceMatrix = this.mesh.instanceMatrix; o.frustumCulled = false; this.mesh.add(o); } this.at = new THREE.Object3D();
     }
     static tick(t) { FLAP.beat.value = t * 13; }

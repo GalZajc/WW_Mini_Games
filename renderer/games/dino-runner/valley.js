@@ -46,7 +46,7 @@ const SKY = {
 const SOFT = (() => { let data = null; return () => { if (!data) { const n = 256; data = new Uint8Array(n * n * 4); for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) { const ring = v => v, u = x / n * 8, w = y / n, a = fbm(u, w * 8, 8, 5), b = fbm(u, w * 8 - 8, 8, 5), v = clamp((mix(a, b, smooth(0.75, 1, ring(w))) - 0.2) * 1.66), o = (y * n + x) * 4; data[o] = data[o + 1] = data[o + 2] = 255 * v; data[o + 3] = 255; } } const t = new THREE.DataTexture(data, 256, 256); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = 4; t.needsUpdate = true; return t; }; })();
 
 /** Seen from the side, everything behind the track lies in a light haze and loses some of its colour, so that what matters stands out. */
-const VEIL = Object.freeze({ most: 0.6, depth: 15, grey: 0.4 }); // share of haze far behind, m until most of it is there, share of the colour that is lost
+const VEIL = Object.freeze({ most: 0.6, depth: 15, grey: 0.45, cool: 0.5 }); // how bluish the haze is; share of haze far behind, m until most of it is there, share of the colour that is lost
 export class Valley {
     /** half: half the width of the track in m; lanes: seen from behind, otherwise from the side. */
     constructor(scene, { half = 1.2, lanes = 1, laneWidth = 1.5 } = {}) {
@@ -57,7 +57,7 @@ export class Valley {
     }
     /** Adds the haze to the shader of a material; `veilFrom` is the distance from the eye at which it begins. */
     veil(shader) {
-        if (this.lanes > 1) return shader; shader.uniforms.veilFrom = this.veilFrom; shader.fragmentShader = shader.fragmentShader.replace('#include <common>', '#include <common>\n uniform float veilFrom;').replace('#include <fog_fragment>', `{ float veil = 1. - exp(-max(vFogDepth - veilFrom, 0.) / ${VEIL.depth.toFixed(1)}); gl_FragColor.rgb = mix(gl_FragColor.rgb, vec3(dot(gl_FragColor.rgb, vec3(.3, .59, .11))), veil * ${VEIL.grey}); vec3 air = fogColor; gl_FragColor.rgb = mix(gl_FragColor.rgb, air, max(veil * ${VEIL.most}, smoothstep(fogNear, fogFar, vFogDepth))); }`); return shader;
+        if (this.lanes > 1) return shader; shader.uniforms.veilFrom = this.veilFrom; shader.fragmentShader = shader.fragmentShader.replace('#include <common>', '#include <common>\n uniform float veilFrom;').replace('#include <fog_fragment>', `{ float veil = 1. - exp(-max(vFogDepth - veilFrom, 0.) / ${VEIL.depth.toFixed(1)}); gl_FragColor.rgb = mix(gl_FragColor.rgb, vec3(dot(gl_FragColor.rgb, vec3(.3, .59, .11))), veil * ${VEIL.grey}); vec3 air = mix(fogColor, vec3(.62, .8, 1.12) * dot(fogColor, vec3(.3, .59, .11)), ${VEIL.cool}); gl_FragColor.rgb = mix(gl_FragColor.rgb, air, max(veil * ${VEIL.most}, smoothstep(fogNear, fogFar, vFogDepth))); }`); return shader;
     }
     _mesh(g, m, { cast = false, receive = false } = {}) { const o = new THREE.Mesh(g, m); o.castShadow = cast; o.receiveShadow = receive; return o; }
     _sky() {
@@ -84,7 +84,7 @@ export class Valley {
                 vec2 grit = fract(g * 7.) - .5, cell = floor(g * 7.); float h = fract(sin(dot(mod(cell, 1680.), vec2(12.98, 78.23))) * 43758.5), px = fwidth(g.x) + fwidth(g.y), near = smoothstep(.07, .015, px); vec2 off = vec2(h - .5, fract(h * 57.) - .5) * .5; float stone = smoothstep(.17, .1, length((grit - off) * vec2(1., 1.4)) / (.5 + fract(h * 31.))) * step(.8, h); float grain = fract(sin(dot(floor(mod(g, 240.) * 46.), vec2(12.98, 78.23))) * 43758.5); diffuseColor.rgb *= 1. + near * .12 * (grain - .5);
                 vec3 path = mix(vec3(.60, .33, .17), vec3(.86, .58, .33), smoothstep(.25, .75, b * .6 + a * .4)) * (.86 + .3 * (f - .3)); diffuseColor.rgb = mix(diffuseColor.rgb, path, way * .78); diffuseColor.rgb = mix(diffuseColor.rgb, mix(vec3(.5, .3, .2), vec3(.95, .76, .56), fract(h * 91.)) * (1. - .55 * smoothstep(-.02, .1, grit.y - off.y)), stone * near * .8);
                 ${n > 1 ? `float lane = (spot.z + ${(n * W / 2).toFixed(2)}) / ${W.toFixed(2)}, line = abs(fract(lane + .5) - .5) * ${W.toFixed(2)}, inner = step(.5, lane) * step(lane, ${(n - 0.5).toFixed(1)}); diffuseColor.rgb *= 1. - .34 * smoothstep(.085, .03, line + (f - .5) * .07) * inner * smoothstep(.3, .45, b + .1); diffuseColor.rgb += .1 * smoothstep(.05, .0, abs(line - .11)) * inner;` : ''}
-                float border = abs(abs(spot.z) - ${(half + 0.15).toFixed(2)} + (a - .5) * .5); diffuseColor.rgb *= 1. - .2 * smoothstep(.35, .0, border); }`); if (holes) this.canyons.patch(s, 'ground'); this.veil(s);
+                float border = abs(abs(spot.z) - ${(half + 0.15).toFixed(2)} + (a - .5) * .5); diffuseColor.rgb *= 1. - .2 * smoothstep(.35, .0, border); ${n > 1 ? '' : `float front = smoothstep(${(half + 3.5).toFixed(2)}, ${(half + 0.3).toFixed(2)}, abs(spot.z + .4) + (a - .5) * 1.6); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(1., .77, .43) * (.72 + .5 * dot(diffuseColor.rgb, vec3(.3, .59, .11))), front * .7);`} }`); if (holes) this.canyons.patch(s, 'ground'); this.veil(s);
         }; return M; }; this.ground = paint(false); this.groundHoles = paint(true);
         this.stuff = this.k(new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }));
         this.stuff.onBeforeCompile = s => { this.veil(s); }; this.stuff.customProgramCacheKey = () => `dino-stuff-${lanes}`;
@@ -152,7 +152,7 @@ export class Valley {
     }
     hours(t) {
         const o = hour(t), s = this.air, set = (c, v) => c.setRGB(...v); for (const k of ['top', 'mid', 'low', 'sun']) set(s[k].value, o[k]); s.star.value = o.star; s.moon.value = o.moon; this.now = o; const ahead = this.lanes > 1; s.sunWay.value.set(ahead ? 1 : 0.42, Math.tan(o.high * 0.75), ahead ? 0.42 : -1).normalize();
-        set(this.scene.fog.color, blend(o.low, o.mid, 0.3)); this.haze.value.copy(this.scene.fog.color); set(this.hemi.color, o.sky); set(this.hemi.groundColor, o.earth); this.hemi.intensity = o.fill; set(this.sun.color, o.sun); this.sun.intensity = o.power; const high = Math.max(0.55, o.high + 0.62); this.sun.position.set(ahead ? -9 : 11, 20 * high + 4, ahead ? 9 : 9); this.lavaPaint.color.setScalar(mix(0.85, 1.25, o.moon));
+        set(this.scene.fog.color, blend(o.low, o.mid, 0.3)); this.haze.value.copy(this.scene.fog.color); if (this.lanes === 1) { const f = this.haze.value, y = 0.3 * f.r + 0.59 * f.g + 0.11 * f.b, k = VEIL.cool; f.setRGB(mix(f.r, 0.62 * y, k), mix(f.g, 0.8 * y, k), mix(f.b, 1.12 * y, k)); } set(this.hemi.color, o.sky); set(this.hemi.groundColor, o.earth); this.hemi.intensity = o.fill; set(this.sun.color, o.sun); this.sun.intensity = o.power; const high = Math.max(0.55, o.high + 0.62); this.sun.position.set(ahead ? -9 : 11, 20 * high + 4, ahead ? 9 : 9); this.lavaPaint.color.setScalar(mix(0.85, 1.25, o.moon));
     }
     /** distance: how far the dinosaur has run. */
     update(distance, time, lands = []) {

@@ -4,11 +4,17 @@ import { InputManager } from '../../core/InputManager.js';
 import { Overlay2D } from '../../core/overlay2d.js';
 import { requireFiniteNumber } from '../../core/SettingsValidation.js';
 import { DINO_LANES_DEFAULTS, DINO_RUNNER_DEFAULTS, DinoRun, MODEL, ledgeSlope, validateDinoRunnerSettings } from './rules.js';
-import { Flock, Rex, lifted, outlined } from './beasts.js';
+import { Flock, Rex, lifted, outlined, recoloured } from './beasts.js';
 import { Valley } from './valley.js';
 import { THREE, bones, boulder, cactus, clamp, log, mix, seeded, smooth, spire, termites } from './shapes.js';
 
 const LOOK = Object.freeze({ ratio: 1.5, wide: 17.9, fov: 28, ahead: 2.65, dust: 90, restart: 0.3, near: 36, least: 0.55, line: 0.028, lift: [1.3, 1.75] }); // pixels per point at most; side view: m across and angle; m from the left edge to the dinosaur; grains of dust; s after a fall in which keys are ignored; m ahead up to which obstacles have shadows and all triangles; the coarsest picture when the computer does not keep up; from the side: m of dark line around what matters, and how much brighter than the land it is by day and by night
+/** Side view: what matters wears strong, bright, warm colours that the land does not have. [dark, bright, lightness of the dark one, of the bright one] by hue (0..1), saturation and lightness of the sculpture's own colours. */
+const green = h => h > 0.19 && h < 0.5, WARM = Object.freeze({
+    rex: (h, s, l) => green(h) && s > 0.12 ? ['#c41f0c', '#ff8412', 0.18, 0.4] : null,
+    cactus: (h, s, l) => green(h) && s > 0.12 ? ['#c4142c', '#ff6a4a', 0.28, 0.6] : h > 0.85 && s > 0.3 ? ['#ffd02e', '#fff07a', 0.4, 0.8] : null,
+    bird: (h, s, l) => h > 0.55 && h < 0.97 && s > 0.1 ? ['#a80d52', '#f0246e', 0.15, 0.5] : ['#f5256a', '#ffa03a', 0.25, 0.75],
+});
 /** look of an obstacle: how to build one 1 m high; several sizes get shapes of their own. */
 const KINDS = { small: p => [cactus(0.62, 2, 1, true, p), cactus(0.66, 1, 2, true, p)], tall: p => [cactus(0.4, 2, 3, true, p), cactus(0.38, 1, 2, true, p)], saguaro: p => [cactus(0.3, 3, 2, true, p), cactus(0.3, 2, 1, true, p)], boulder: () => [spire(1), spire(4)], termites: () => [termites(2), termites(5)], rock: () => [boulder(1), boulder(2)], bones: () => [bones()] };
 
@@ -30,13 +36,15 @@ export class DinoRunner extends BaseGame {
         if (this.stopped || !this.run) return; const i = this.input, run = this.run, jump = i.isActionJustDown('jump'), duck = i.isActionDown('crouch'), start = jump || i.isActionJustDown('dino_start'); this.clock += dt; let landed = false;
         if (this.phase === 'ready' && start) { this.phase = 'running'; if (jump) run.jump(); }
         else if (this.phase === 'gameover') { this.fallen += dt; if (start && this.fallen > LOOK.restart) { this.reset(); this.phase = 'running'; } }
-        else if (this.phase === 'running') { if (i.isActionJustDown('dino_left')) run.steer(-1); if (i.isActionJustDown('dino_right')) run.steer(1); if (jump && !duck) run.jump(); run.duck(duck); run.run(i.isActionDown('dino_sprint')); run.lean((i.isActionDown('dino_right') ? 1 : 0) - (i.isActionDown('dino_left') ? 1 : 0)); run.advance(dt); }
+        else if (this.phase === 'running') { if (i.isActionJustDown('dino_left')) run.steer(-1); if (i.isActionJustDown('dino_right')) run.steer(1); if (jump && !duck) run.jump(); run.duck(duck); run.run(i.isActionDown('dino_sprint')); run.lean(this._way(i)); run.advance(dt); }
         for (const e of run.events.splice(0)) { if (e === 'land') { landed = true; this._dust(9, 0.1, 1); this.audio.playTone(92, 0.07, 'sine', 0.3 * this.volume); } else if (e === 'jump') { this._dust(6, 0, 0.7); this.audio.playWhoosh(0.34 * this.volume, 0.26); this.audio.playTone(310, 0.09, 'triangle', 0.1 * this.volume); } else if (e === 'dive') this.audio.playWhoosh(0.22 * this.volume, 0.16); else if (e === 'sprint') { this.audio.playWhoosh(0.3 * this.volume, 0.5); this._dust(8, 0, 1.2); } else if (e === 'fall') this._fall(); else if (e === 'side') this.audio.playWhoosh(0.22 * this.volume, 0.2); else if (e === 'crash') this._crash(); }
         if (this.phase === 'running') { if (run.distance > this.best) { if (this.best > 0 && !this.record) this.audio.playSuccess(); this.best = run.distance; this.record = true; } const hundred = Math.floor(run.distance / 100); if (hundred > Math.floor((run.distance - run.speed * dt) / 100)) this.audio.playBeep(880, 0.08, 0.2 * this.volume); }
         const before = this.rex.phase; this.rex.pose(Math.min(dt, 0.05), { phase: this._sunk ? 'running' : this.phase, speed: run.speed, air: !run.onGround || this._sunk, rise: this._sunk ? 4 * Math.sin(this.clock * 9) : run.vy, duck: run.ducking, landed, lean: clamp(run.lane - run.side, -1, 1), fallen: this.fallen });
         if (this.phase === 'running' && run.onGround && Math.floor(before * 2) !== Math.floor(this.rex.phase * 2)) { this._dust(2, 0.02, 0.5); this.audio.playTone(70, 0.035, 'sine', 0.11 * this.volume); }
         this._grow(dt);
     }
+    /** The held direction; of two keys the one pressed later counts. */
+    _way(i) { const a = i.isActionDown('dino_left'), b = i.isActionDown('dino_right'); if (i.isActionJustDown('dino_left')) this.later = -1; if (i.isActionJustDown('dino_right')) this.later = 1; return a && b ? this.later || 0 : b ? 1 : a ? -1 : 0; }
     _fall() { this._end(); this.audio.playFall(0.55 * this.volume, 1.5); this.audio.playGrowl(0.4 * this.volume, 1.7); this._dust(10, 0, 1); }
     _crash() { this._end(); this._dust(26, 0.4, 2); this.audio.playCrash(0.5 * this.volume, 0.3); this.audio.playGrowl(0.55 * this.volume, 1.5); }
     _end() { this.phase = 'gameover'; this.fallen = 0; const r = this.run; if (r.distance > this.best) { this.best = r.distance; this.record = true; } this.submitScore({ distance: Number(r.distance.toFixed(1)), seconds: Number(r.time.toFixed(2)), seed: r.seed }); }
@@ -47,10 +55,10 @@ export class DinoRunner extends BaseGame {
     _build() {
         const lanes = this.constructor.lanes, n = lanes ? Number(this.settings.lanes ?? DINO_LANES_DEFAULTS.lanes) : 1; this.half = lanes ? n * MODEL.laneWidth / 2 : 1.15; this.own = []; const k = o => { this.own.push(o); return o; };
         this.renderer = new THREE.WebGLRenderer({ canvas: this.canvas, antialias: true, powerPreference: 'high-performance' }); this.renderer.setPixelRatio(Math.min(LOOK.ratio, window.devicePixelRatio || 1)); this.renderer.shadowMap.enabled = true; this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-        this.scene = new THREE.Scene(); this.camera = new THREE.PerspectiveCamera(lanes ? 56 : LOOK.fov, 1, 0.3, 1400); this.valley = new Valley(this.scene, { half: this.half, lanes: n, laneWidth: MODEL.laneWidth }); const side = !lanes, line = side ? LOOK.line : 0; this.lift = { value: 1 }; const lift = side ? this.lift : null; this.rex = new Rex({ line, lift }); this.place = new THREE.Group(); this.place.add(this.rex.body); this.scene.add(this.place);
+        this.scene = new THREE.Scene(); this.camera = new THREE.PerspectiveCamera(lanes ? 56 : LOOK.fov, 1, 0.3, 1400); this.valley = new Valley(this.scene, { half: this.half, lanes: n, laneWidth: MODEL.laneWidth }); const side = !lanes, line = side ? LOOK.line : 0; this.lift = { value: 1 }; const lift = side ? this.lift : null; this.rex = new Rex({ line, lift, paint: side ? WARM.rex : null }); this.place = new THREE.Group(); this.place.add(this.rex.body); this.scene.add(this.place);
         this.stuff = k(new THREE.MeshLambertMaterial({ vertexColors: true })); if (side) { lifted(this.stuff, this.lift); this.ink = k(outlined(line * 1.1)); } this.kinds = {}; const add = (g, most, near = true) => { const m = new THREE.InstancedMesh(k(g), this.stuff, most); m.castShadow = m.receiveShadow = near; m.frustumCulled = false; m.count = 0; this.scene.add(m); if (side) { const o = m.inked = new THREE.InstancedMesh(m.geometry, this.ink, most); o.instanceMatrix = m.instanceMatrix; o.frustumCulled = false; m.add(o); } return m; };
-        for (const [name, make] of Object.entries(KINDS)) if (lanes || name === 'small' || name === 'tall') { this.kinds[name] = make(false).map(g => add(g, 40)); if (lanes) this.kinds[`${name}-`] = make(true).map(g => add(g, 70, false)); } if (lanes) for (const far of ['', '-']) this.kinds[`log${far}`] = [add(log(n * MODEL.laneWidth + 0.7, 0.62), 12, !far)];
-        this.birds = new Flock(90, lanes ? 1 : 2, { line: line * 1.4, lift }); this.distant = new Flock(260, 0, { veil: side ? s => this.valley.veil(s) : null }); this.distant.mesh.castShadow = false; this.scene.add(this.birds.mesh, this.distant.mesh); this._dustStuff(k); this.seat = new THREE.Object3D(); this.overlay = new Overlay2D(); this.onResize(window.innerWidth, window.innerHeight);
+        for (const [name, make] of Object.entries(KINDS)) if (lanes || name === 'small' || name === 'tall') { this.kinds[name] = make(false).map(g => add(side ? recoloured(g, WARM.cactus) : g, 40)); if (lanes) this.kinds[`${name}-`] = make(true).map(g => add(g, 70, false)); } if (lanes) for (const far of ['', '-']) this.kinds[`log${far}`] = [add(log(n * MODEL.laneWidth + 0.7, 0.62), 12, !far)];
+        this.birds = new Flock(90, lanes ? 1 : 2, { line: line * 1.4, lift, paint: side ? WARM.bird : null }); this.distant = new Flock(260, 0, { veil: side ? s => this.valley.veil(s) : null }); this.distant.mesh.castShadow = false; this.scene.add(this.birds.mesh, this.distant.mesh); this._dustStuff(k); this.seat = new THREE.Object3D(); this.overlay = new Overlay2D(); this.onResize(window.innerWidth, window.innerHeight);
     }
     /** Draws a chasm and a ledge once before the run, so that none of them has to be prepared in the middle of it. */
     _warmUp() {
@@ -120,7 +128,7 @@ export class DinoRunner extends BaseGame {
     static getSettingsSchema() {
         const d = this.defaults, n = (key, label, min, max, step, rest = {}) => ({ key, label, type: 'number', min, max, step, default: d[key], ...rest });
         return [
-            ...(this.lanes ? [n('lanes', 'Lanes', 2, 9, 1, { domainStep: 1 })] : []), n('runningSpeed', this.lanes ? 'Starting Speed (m/s)' : 'Running Speed (m/s)', 1, 30, 0.1), ...(this.lanes ? [n('speedGain', 'Speed Gain (m/s per 100 m)', 0, 5, 0.05), n('laneTime', 'Lane Change Time (s)', 0.03, 1, 0.01)] : []),
+            ...(this.lanes ? [n('lanes', 'Lanes', 2, 9, 1, { domainStep: 1 })] : []), n('runningSpeed', this.lanes ? 'Starting Speed (m/s)' : 'Running Speed (m/s)', 1, 30, 0.1), ...(this.lanes ? [n('speedGain', 'Speed Gain (m/s per 100 m)', 0, 5, 0.05), n('laneTime', 'Lane Change Time (s)', 0.03, 1, 0.01), n('das', 'DAS (ms)', 0, 400, 10), n('arr', 'ARR (ms)', 0, 400, 5)] : []),
             n('gravity', 'Gravity (m/s²)', 1, 80, 0.5), n('jumpSpeed', 'Jump Speed (m/s)', 1, 30, 0.1), n('meanObstacleGap', 'Mean Obstacle Gap (m)', 1, 60, 0.1), n('obstacleGapDeviation', 'Obstacle Gap Std. Dev. (m)', 0, 20, 0.05), n('duckOnlyBirds', 'Duck-Only Flocks (%)', 0, 100, 1), n('chasmEvery', 'Obstacles between Chasms (0 = none)', 0, 200, 1), n('sprintBoost', 'Sprint Boost (%)', 5, 200, 5), ...(this.lanes ? [n('ledgeEvery', 'Obstacles between Ledges (0 = none)', 0, 200, 1), n('slideSpeed', 'Ledge Slide (lanes/s)', 0, 3, 0.1)] : []), n('jumpBufferTime', 'Jump Buffer (s)', 0, 0.5, 0.01),
             { key: 'sfxVolume', label: 'SFX Volume', type: 'range', min: 0, max: 1, step: 0.05, default: 0.5 },
         ];

@@ -62,3 +62,16 @@ test('the same seed gives the same course; a jump pressed shortly before landing
     const run = new DinoRun({}, { seed: 2 }); run.obstacles = []; run.lands = []; run.nextX = 1e9; run.jump(); while (run.y > 0.5 || run.vy > 0 || run.onGround) run.step(1 / 240); run.jump(); let jumps = 0; for (let i = 0; i < 60; i++) { run.step(1 / 240); } jumps = run.events.filter(e => e === 'jump').length; assert.equal(jumps, 2);
 });
 test('impossible settings are refused', () => { for (const s of [{ jumpSpeed: 0 }, { gravity: -1 }, { duckOnlyBirds: 101 }, { chasmEvery: -1 }, { sprintBoost: 0 }]) assert.throws(() => validateDinoRunnerSettings(s)); for (const s of [{ lanes: 1 }, { lanes: 2.5 }, { laneTime: 0 }]) assert.throws(() => validateDinoRunnerSettings(s, { lanes: true })); assert.ok(DINO_RUNNER_DEFAULTS.duckOnlyBirds > 0 && MODEL.flockBottom > MODEL.dinosaurCrouchHeight); });
+
+test('the sign of a chasm or ledge is set long before it comes into view', () => {
+    for (const [settings, lanes, view] of [[{}, false, 26], [{ runningSpeed: 14, meanObstacleGap: 14 }, false, 26], [{ meanObstacleGap: 25 }, false, 26], [{}, true, 75]]) for (let seed = 1; seed < 7; seed++) {
+        const run = new DinoRun(settings, { lanes, seed }), known = new Set(run.lands); let seen = 0;
+        while (run.distance < 1200) { run.distance += 0.5; run._spawn(); for (const l of run.lands) if (!known.has(l)) { known.add(l); seen++; assert.ok(l.sign - run.x > view, `${l.type} seed ${seed}: sign ${(l.sign - run.x).toFixed(1)} m ahead`); } } assert.ok(seen > 0);
+    }
+});
+
+test('lanes: a held key repeats after DAS every ARR, a tap moves one lane, and the run stops where the key is let go', () => {
+    const hold = (settings, seconds, more = 1) => { const run = new DinoRun({ lanes: 9, ...settings }, { lanes: true, seed: 2 }); run.obstacles = []; run.lands = []; run.nextX = 1e9; run._next = () => {}; run.toChasm = run.toLedge = Infinity; run.lane = run.side = 0; run.steer(1); run.lean(1); for (let t = 0; t < seconds - 1e-9; t += 1 / 1000) run.step(1 / 1000); const then = run.lane; run.lean(0); for (let t = 0; t < more; t += 1 / 1000) run.step(1 / 1000); assert.equal(run.lane, then); assert.equal(run.side, then); return then; };
+    const s = { das: 200, arr: 100 }; assert.equal(hold(s, 0.05), 1); assert.equal(hold(s, 0.19), 1); assert.equal(hold(s, 0.25), 2); assert.equal(hold(s, 0.35), 3); assert.equal(hold(s, 0.55), 5); assert.equal(hold(s, 3), 8); assert.equal(hold({ das: 200, arr: 0 }, 0.21), 8); assert.equal(hold({ das: 400, arr: 100 }, 0.35), 1);
+    assert.throws(() => new DinoRun({ das: -1 }, { lanes: true })); assert.throws(() => new DinoRun({ arr: -1 }, { lanes: true }));
+});

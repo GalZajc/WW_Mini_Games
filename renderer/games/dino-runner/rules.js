@@ -18,6 +18,7 @@ export const DINO_RUNNER_DEFAULTS = Object.freeze({
 export const DINO_LANES_DEFAULTS = Object.freeze({
     ...DINO_RUNNER_DEFAULTS, runningSpeed: 8, meanObstacleGap: 12, obstacleGapDeviation: 1.6, duckOnlyBirds: 18,
     lanes: 5, laneTime: 0.17,   // [s] from one lane to the next
+    das: 170, arr: 110,         // [ms] a held key moves on to further lanes after this delay, then one lane each so often (0 = at once to the edge)
     speedGain: 0.35,            // [m/s] for every 100 m
     ledgeEvery: 22,             // [obstacles] on average from one ledge along a cliff to the next, 0 = none
     slideSpeed: 1.2,            // [lanes/s] with which the slope of a ledge pulls towards the abyss
@@ -50,7 +51,7 @@ export function validateDinoRunnerSettings(settings = {}, { lanes = false } = {}
     requirePositiveNumber(s.runningSpeed, 'Running speed'); requirePositiveNumber(s.gravity, 'Gravity'); requirePositiveNumber(s.jumpSpeed, 'Jump speed'); requirePositiveNumber(s.meanObstacleGap, 'Mean obstacle gap');
     requireFiniteNumber(s.obstacleGapDeviation, 'Obstacle-gap standard deviation', { minimum: 0 }); requireFiniteNumber(s.jumpBufferTime, 'Jump buffer time', { minimum: 0 }); requireFiniteNumber(s.duckOnlyBirds, 'Duck-only birds', { minimum: 0, maximum: 100 });
     requireFiniteNumber(s.chasmEvery, 'Obstacles between chasms', { minimum: 0 }); requirePositiveNumber(s.sprintBoost, 'Sprint boost');
-    if (lanes) { requireFiniteNumber(s.ledgeEvery, 'Obstacles between ledges', { minimum: 0 }); requireFiniteNumber(s.slideSpeed, 'Slide speed', { minimum: 0 }); requireInteger(s.lanes, 'Number of lanes', { minimum: 2 }); requirePositiveNumber(s.laneTime, 'Lane change time'); requireFiniteNumber(s.speedGain, 'Speed gain', { minimum: 0 }); }
+    if (lanes) { requireFiniteNumber(s.ledgeEvery, 'Obstacles between ledges', { minimum: 0 }); requireFiniteNumber(s.slideSpeed, 'Slide speed', { minimum: 0 }); requireInteger(s.lanes, 'Number of lanes', { minimum: 2 }); requirePositiveNumber(s.laneTime, 'Lane change time'); requireFiniteNumber(s.das, 'DAS', { minimum: 0 }); requireFiniteNumber(s.arr, 'ARR', { minimum: 0 }); requireFiniteNumber(s.speedGain, 'Speed gain', { minimum: 0 }); }
     return s;
 }
 export function readDinoRunnerSettings(settings = {}, { lanes = false } = {}) {
@@ -84,7 +85,8 @@ export class DinoRun {
     get x() { return this.distance + MODEL.dinosaurX; }
 
     /* The course */
-    _spawn() { const ahead = this.lanes > 1 ? MODEL.aheadLanes : MODEL.ahead; while (this.nextX < this.distance + ahead) { this._next(); } }
+    /** Once the sign of a chasm is set, the way is made up to that chasm, so that the sign is there long before it comes into view. */
+    _spawn() { const ahead = this.lanes > 1 ? MODEL.aheadLanes : MODEL.ahead; while (this.nextX < this.distance + ahead || this.toChasm < MODEL.runUp) { this._next(); } }
     _pause(mean, part = 1) { return mean > 0 ? Math.max(MODEL.runUp + 2, Math.round(mean * part * (0.7 + 0.6 * this.random()))) : Infinity; }
     _next() {
         const lanes = this.lanes > 1; if (this.toChasm <= 0) return this._chasm(); if (this.toLedge <= 0 && this.toChasm > MODEL.runUp + 1) return this._ledge();
@@ -139,7 +141,11 @@ export class DinoRun {
     /** The sprint key is down or not. */
     run(held) { if (held && !this.sprinting && !this.dead) this.events.push('sprint'); this.sprinting = held; }
     /** -1 or 1 while the key for the left or right is held, otherwise 0; it counts on a ledge. */
-    lean(way) { this.held = way; }
+    lean(way) { if (way !== this.held) this.charge = 0; this.held = way; }
+    /** A held key goes on from lane to lane, as in Tetris: first the delay DAS, then a lane every ARR. */
+    _repeat(h) {
+        if (this.lanes < 2 || !this.held || this.ledge) { this.charge = 0; return; } const das = this.p.das / 1000, arr = this.p.arr / 1000; this.charge += h; while (this.charge >= das - 1e-9) { const from = this.lane; this.steer(this.held); if (this.lane === from) { this.charge = das; if (arr > 0) this.charge -= Math.min(h, arr); break; } this.rush = true; if (arr > 0) this.charge -= arr; }
+    }
     /** One lane to the left (-1) or right (1). */
     steer(way) { if (this.ledge) return; const to = Math.max(0, Math.min(this.lanes - 1, this.lane + way)); if (this.dead || to === this.lane) return; this.lane = to; this.events.push('side'); }
 
@@ -155,7 +161,7 @@ export class DinoRun {
             const k = ledgeSlope(l, this.x), aim = (-l.wall * this.p.slideSpeed * k * (this.onGround ? 1 : 0.6)) + this.held * MODEL.push; this.slip += (aim - this.slip) * Math.min(1, h * 14); this.side += this.slip * h; const most = l.lane + l.wall * 0.12; if ((this.side - most) * l.wall > 0) { this.side = most; this.slip = 0; }
             this.side = Math.max(-0.4, Math.min(this.lanes - 0.6, this.side)); if (l.wall < 0 ? this.side > this.lanes - 1 : this.side < 0) this.side = l.wall < 0 ? this.lanes - 1 : 0; this.lane = Math.max(0, Math.min(this.lanes - 1, Math.round(this.side)));
         } else this.slip = 0;
-        const off = l ? 0 : this.lane - this.side, go = h / (this.p.laneTime || 1); if (!l) this.side = Math.abs(off) <= go ? this.lane : this.side + Math.sign(off) * go;
+        this._repeat(h); const off = l ? 0 : this.lane - this.side, go = h / ((this.rush ? Math.min(this.p.laneTime, Math.max(0.02, this.p.arr / 1000)) : this.p.laneTime) || 1); if (!l) this.side = Math.abs(off) <= go ? this.lane : this.side + Math.sign(off) * go; if (this.side === this.lane) this.rush = false;
         this._spawn(); while (this.obstacles.length && this.obstacles[0].x < this.distance - MODEL.behind) this.obstacles.shift();
         while (this.lands.length && this.lands[0].x1 < this.distance - MODEL.behind - 14) this.lands.shift();
         const hole = this.y <= 0 && this._hole(); if (hole) { this.dead = hole; this.events.push('fall'); return; } const hit = this._hit(); if (hit) { this.dead = hit; this.events.push('crash'); }

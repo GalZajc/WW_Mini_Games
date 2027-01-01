@@ -6,7 +6,7 @@ import { DinoRunner } from './runner.js';
 export { DINO_LANES_DEFAULTS, DINO_RUNNER_DEFAULTS, nextDinoObstacleGap, readDinoRunnerSettings, validateDinoRunnerSettings } from './rules.js';
 
 export class ClassicRun extends DinoRunner { static title = 'Classic Run'; }
-export class LaneRun extends DinoRunner { static title = 'Canyon Run 3D'; static lanes = true; static defaults = DINO_LANES_DEFAULTS; }
+export class LaneRun extends DinoRunner { static title = 'Canyon Run 3D'; static lanes = true; static defaults = DINO_LANES_DEFAULTS; static nonRecordSettings = ['sfxVolume', 'das', 'arr']; }
 
 export default class DinoRunnerGame extends ModeCollection {
     static gameId = 'dino-runner'; static title = 'Dino Runner'; static prompt = 'Choose how to run';
