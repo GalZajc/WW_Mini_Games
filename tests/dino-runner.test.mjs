@@ -30,11 +30,11 @@ test('lanes: every course can be run, chasms and ledges included', () => { let c
 test('lanes: also when it has become fast', () => { for (let seed = 1; seed <= 4; seed++) assert.ok(passable(() => new DinoRun({ runningSpeed: 15, meanObstacleGap: 18 }, { lanes: true, seed }), 400), `seed ${seed}`); });
 function count(settings, options, metres, type) { const run = new DinoRun(settings, options); run.distance = metres - 120; run._spawn(); return run.lands.filter(l => l.type === type && l.x1 < metres).length; }
 
-test('a chasm is too wide for every usual jump, but not for one at a sprint; for that the key must be held for about three obstacles', () => {
+test('a chasm is too wide for every usual jump, but not for one at a sprint; the sprint is at its fastest after one and a half mean gaps between obstacles', () => {
     for (const lanes of [false, true]) for (const s of [{}, { runningSpeed: 12 }, { jumpSpeed: 14, gravity: 30 }, { sprintBoost: 30 }]) {
         const start = new DinoRun(s, { lanes, seed: 4 }); while (!start.lands.some(l => l.type === 'chasm')) { start.distance = start.nextX; start._spawn(); } const pit = start.lands.find(l => l.type === 'chasm'), gaps = start.p.meanObstacleGap * (start._speedAt(pit.x0) / start.p.runningSpeed) ** 0.7;
         const over = (held, leap) => { const run = new DinoRun(s, { lanes, seed: 4 }); run.lands = [pit]; run.obstacles = []; run.nextX = 1e9; run.distance = pit.x0 - 2.65 - held; run.run(held > 0); let gone = false; while (run.x < pit.x1 + 3 && !run.dead) { if (!gone && run.x > pit.x0 - leap) { run.jump(); gone = true; } run.step(1 / 240); } return !run.dead; }, best = held => { for (let leap = -0.28; leap < 3; leap += 0.1) if (over(held, leap)) return true; return false; };
-        assert.equal(best(0), false, 'without'); assert.equal(best(gaps * 1.8), false, 'two gaps are too short'); assert.equal(best(pit.x0 - pit.sign), true, 'from the sign on'); assert.ok((pit.x0 - pit.sign) / gaps < 7);
+        assert.equal(best(0), false, 'without'); assert.equal(best(gaps * 1.5), true, 'one and a half gaps are enough'); const free = new DinoRun(s, { lanes, seed: 4 }); free.lands = []; free.obstacles = []; free.nextX = 1e9; const from = free.distance; free.run(true); while (free.sprint < 1) free.step(1 / 240); assert.ok(Math.abs((free.distance - from) / free.p.meanObstacleGap - 1.5) < 0.08, 'fastest after one and a half gaps'); assert.equal(best(pit.x0 - pit.sign), true, 'from the sign on'); assert.ok((pit.x0 - pit.sign) / gaps < 4.5);
     }
 });
 test('a ledge: who lets go slides into the abyss, who holds the key towards the wall stays on the path', () => {

@@ -4,11 +4,11 @@ import { InputManager } from '../../core/InputManager.js';
 import { Overlay2D } from '../../core/overlay2d.js';
 import { requireFiniteNumber } from '../../core/SettingsValidation.js';
 import { DINO_LANES_DEFAULTS, DINO_RUNNER_DEFAULTS, DinoRun, MODEL, ledgeSlope, validateDinoRunnerSettings } from './rules.js';
-import { Flock, Rex } from './beasts.js';
+import { Flock, Rex, lifted, outlined } from './beasts.js';
 import { Valley } from './valley.js';
 import { THREE, bones, boulder, cactus, clamp, log, mix, seeded, smooth, spire, termites } from './shapes.js';
 
-const LOOK = Object.freeze({ ratio: 1.5, wide: 17.9, fov: 28, ahead: 2.65, dust: 90, restart: 0.3, near: 36, least: 0.55 }); // pixels per point at most; side view: m across and angle; m from the left edge to the dinosaur; grains of dust; s after a fall in which keys are ignored; m ahead up to which obstacles have shadows and all triangles; the coarsest picture when the computer does not keep up
+const LOOK = Object.freeze({ ratio: 1.5, wide: 17.9, fov: 28, ahead: 2.65, dust: 90, restart: 0.3, near: 36, least: 0.55, line: 0.028, lift: [1.3, 1.75] }); // pixels per point at most; side view: m across and angle; m from the left edge to the dinosaur; grains of dust; s after a fall in which keys are ignored; m ahead up to which obstacles have shadows and all triangles; the coarsest picture when the computer does not keep up; from the side: m of dark line around what matters, and how much brighter than the land it is by day and by night
 /** look of an obstacle: how to build one 1 m high; several sizes get shapes of their own. */
 const KINDS = { small: p => [cactus(0.62, 2, 1, true, p), cactus(0.66, 1, 2, true, p)], tall: p => [cactus(0.4, 2, 3, true, p), cactus(0.38, 1, 2, true, p)], saguaro: p => [cactus(0.3, 3, 2, true, p), cactus(0.3, 2, 1, true, p)], boulder: () => [spire(1), spire(4)], termites: () => [termites(2), termites(5)], rock: () => [boulder(1), boulder(2)], bones: () => [bones()] };
 
@@ -47,10 +47,10 @@ export class DinoRunner extends BaseGame {
     _build() {
         const lanes = this.constructor.lanes, n = lanes ? Number(this.settings.lanes ?? DINO_LANES_DEFAULTS.lanes) : 1; this.half = lanes ? n * MODEL.laneWidth / 2 : 1.15; this.own = []; const k = o => { this.own.push(o); return o; };
         this.renderer = new THREE.WebGLRenderer({ canvas: this.canvas, antialias: true, powerPreference: 'high-performance' }); this.renderer.setPixelRatio(Math.min(LOOK.ratio, window.devicePixelRatio || 1)); this.renderer.shadowMap.enabled = true; this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-        this.scene = new THREE.Scene(); this.camera = new THREE.PerspectiveCamera(lanes ? 56 : LOOK.fov, 1, 0.3, 1400); this.valley = new Valley(this.scene, { half: this.half, lanes: n, laneWidth: MODEL.laneWidth }); this.rex = new Rex(); this.place = new THREE.Group(); this.place.add(this.rex.body); this.scene.add(this.place);
-        this.stuff = k(new THREE.MeshLambertMaterial({ vertexColors: true })); this.kinds = {}; const add = (g, most, near = true) => { const m = new THREE.InstancedMesh(k(g), this.stuff, most); m.castShadow = m.receiveShadow = near; m.frustumCulled = false; m.count = 0; this.scene.add(m); return m; };
+        this.scene = new THREE.Scene(); this.camera = new THREE.PerspectiveCamera(lanes ? 56 : LOOK.fov, 1, 0.3, 1400); this.valley = new Valley(this.scene, { half: this.half, lanes: n, laneWidth: MODEL.laneWidth }); const side = !lanes, line = side ? LOOK.line : 0; this.lift = { value: 1 }; const lift = side ? this.lift : null; this.rex = new Rex({ line, lift }); this.place = new THREE.Group(); this.place.add(this.rex.body); this.scene.add(this.place);
+        this.stuff = k(new THREE.MeshLambertMaterial({ vertexColors: true })); if (side) { lifted(this.stuff, this.lift); this.ink = k(outlined(line * 1.1)); } this.kinds = {}; const add = (g, most, near = true) => { const m = new THREE.InstancedMesh(k(g), this.stuff, most); m.castShadow = m.receiveShadow = near; m.frustumCulled = false; m.count = 0; this.scene.add(m); if (side) { const o = m.inked = new THREE.InstancedMesh(m.geometry, this.ink, most); o.instanceMatrix = m.instanceMatrix; o.frustumCulled = false; m.add(o); } return m; };
         for (const [name, make] of Object.entries(KINDS)) if (lanes || name === 'small' || name === 'tall') { this.kinds[name] = make(false).map(g => add(g, 40)); if (lanes) this.kinds[`${name}-`] = make(true).map(g => add(g, 70, false)); } if (lanes) for (const far of ['', '-']) this.kinds[`log${far}`] = [add(log(n * MODEL.laneWidth + 0.7, 0.62), 12, !far)];
-        this.birds = new Flock(90, lanes ? 1 : 2); this.distant = new Flock(260, 0); this.distant.mesh.castShadow = false; this.scene.add(this.birds.mesh, this.distant.mesh); this._dustStuff(k); this.seat = new THREE.Object3D(); this.overlay = new Overlay2D(); this.onResize(window.innerWidth, window.innerHeight);
+        this.birds = new Flock(90, lanes ? 1 : 2, { line: line * 1.4, lift }); this.distant = new Flock(260, 0, { veil: side ? s => this.valley.veil(s) : null }); this.distant.mesh.castShadow = false; this.scene.add(this.birds.mesh, this.distant.mesh); this._dustStuff(k); this.seat = new THREE.Object3D(); this.overlay = new Overlay2D(); this.onResize(window.innerWidth, window.innerHeight);
     }
     /** Draws a chasm and a ledge once before the run, so that none of them has to be prepared in the middle of it. */
     _warmUp() {
@@ -79,13 +79,13 @@ export class DinoRunner extends BaseGame {
             }
         }
         // a few that only pass by, high above
-        for (let i = 0; i < 7; i++) { const t = this.clock * 0.11 + i * 0.9, far = lanes ? 1 : 0; (lanes ? this.distant : this.birds).put(far ? 60 + 34 * Math.cos(t) + i * 5 : 6 + 13 * Math.cos(t) + i * 1.6, (far ? 17 : 8.4) + i * 0.8 + Math.sin(t * 2 + i), far ? -10 + 34 * Math.sin(t) : -24 - 10 * Math.sin(t) - i * 2, far ? 2 : 1.1, -t + Math.PI, i * 1.3, 0.3); }
-        for (const list of Object.values(this.kinds)) for (const m of list) m.instanceMatrix.needsUpdate = true; this.birds.end(); this.distant.end();
+        for (let i = 0; i < 7; i++) { const t = this.clock * 0.11 + i * 0.9, far = lanes ? 1 : 0; this.distant.put(far ? 60 + 34 * Math.cos(t) + i * 5 : 16 + 36 * Math.cos(t) + i * 4, (far ? 17 : 22) + i * (far ? 0.8 : 1.6) + Math.sin(t * 2 + i), far ? -10 + 34 * Math.sin(t) : -75 - 20 * Math.sin(t) - i * 3, far ? 2 : 2.1, -t + Math.PI, i * 1.3, 0.3); }
+        for (const list of Object.values(this.kinds)) for (const m of list) { m.instanceMatrix.needsUpdate = true; if (m.inked) m.inked.count = m.count; } this.birds.end(); this.distant.end();
     }
     _look() {
         const c = this.camera, run = this.run, shake = this.phase === 'gameover' ? 0.16 * Math.exp(-this.fallen * 6) : 0, sx = shake * Math.sin(this.clock * 71), sy = shake * Math.sin(this.clock * 83 + 1), a = c.aspect;
         if (run.lanes > 1) { const z = this._z(run.side), fast = clamp((run.speed - 8) / 14); c.fov = mix(a < 1 ? 74 : 56, 68, fast * 0.6); const l = run.ledge, k = l ? ledgeSlope(l, run.x) : 0, low = this.sink * 0.7; c.fov += 7 * run.sprint; c.position.set(-5.9 + sx, 3.75 + run.y * 0.18 + sy - low, z * 0.86); c.lookAt(7.5, 0.75 + run.y * 0.1 - low, z * 0.74); if (k) c.rotateZ(-0.07 * k * l.wall); c.updateProjectionMatrix(); }
-        else { const tan = Math.tan(LOOK.fov * Math.PI / 360), high = Math.max(LOOK.wide / a, 7.6), wide = high * a, far = high / 2 / tan; c.position.set(wide / 2 - LOOK.ahead + sx, high * 0.32 + sy, far); c.rotation.set(0, 0, 0); c.updateProjectionMatrix(); }
+        else { const tan = Math.tan(LOOK.fov * Math.PI / 360), high = Math.max(LOOK.wide / a, 7.6), wide = high * a, far = high / 2 / tan; c.position.set(wide / 2 - LOOK.ahead + sx, high * 0.32 + sy, far); c.rotation.set(0, 0, 0); c.updateProjectionMatrix(); this.valley.veilFrom.value = far + 0.9; this.lift.value = mix(...LOOK.lift, this.valley.now.moon); }
     }
     /** Coarser pictures when too many come late, so that the run stays smooth on any computer. */
     _keepUp() {

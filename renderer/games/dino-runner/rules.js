@@ -32,10 +32,10 @@ export const MODEL = Object.freeze({
     flockBottom: 0.7,           // over a ducking dinosaur, but not over a running one
     flockMargin: 0.45,          // so much higher than the highest jump does a flock reach
     wallHeight: 3.2,            // what nobody can jump over, at least
-    runUp: 4,                   // obstacles before a chasm from which on it is time to sprint
-    sprintGaps: 4.2,            // mean gaps until the sprint is at its fastest
+    runUp: 2,                   // obstacles before a chasm from which on it is time to sprint
+    sprintGaps: 1.5,            // mean gaps until the sprint is at its fastest
     sprintFade: 0.9,            // [s] until it is lost again
-    chasmNeeds: 0.72,           // share of the whole sprint that just carries over a chasm
+    chasmNeeds: 0.5,            // share of the whole sprint that just carries over a chasm
     foothold: 0.3,              // [m] so far over the edge the feet still hold
     ledgeLength: [46, 64], ledgeNarrow: 1.15, // [m], [lanes] from the lane at the wall to the abyss
     push: 3.4,                  // [lanes/s] away from the abyss while the key is held

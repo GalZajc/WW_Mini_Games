@@ -5,6 +5,11 @@ import TREX from '../../models/trex.js';
 import PTERO from '../../models/pterosaur.js';
 import PTERO_FAR from '../../models/pterosaur-far.js';
 
+/** A dark line around a shape: the same shape again, `wide` m thicker and seen from within. */
+export function outlined(wide) { const M = new THREE.MeshLambertMaterial({ side: THREE.BackSide, fog: false }); M.customProgramCacheKey = () => `dino-line-${wide}`; M.onBeforeCompile = s => { s.vertexShader = s.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>\n transformed += normalize(objectNormal) * ${wide.toFixed(4)};`); s.fragmentShader = s.fragmentShader.replace('#include <opaque_fragment>', 'outgoingLight = vec3(.012, .016, .03);\n#include <opaque_fragment>'); }; return M; }
+/** Makes a material brighter by `lift.value`. */
+export function lifted(M, lift) { const own = M.onBeforeCompile, key = M.customProgramCacheKey?.() || ''; M.customProgramCacheKey = () => `lift-${key}`; M.onBeforeCompile = (s, r) => { own?.call(M, s, r); s.uniforms.lift = lift; s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\n uniform float lift;').replace('#include <opaque_fragment>', 'outgoingLight *= lift;\n#include <opaque_fragment>'); }; return M; }
+
 const mix = (a, b, t) => a + (b - a) * t, clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), smooth = (a, b, v) => { const u = clamp((v - a) / (b - a)); return u * u * (3 - 2 * u); };
 
 /** name: [parent, joint x, y, z, where its part ends x, y, z, thickness] */
@@ -35,10 +40,12 @@ function weigh(G) {
 
 /** The hero. `pose` is called once a picture; feet follow paths over the ground and the legs bend to reach them. */
 export class Rex {
-    constructor() {
+    /** line: m of dark outline, 0 none; lift: how much brighter than the land. */
+    constructor({ line = 0, lift = null } = {}) {
         const G = weigh(model(TREX)), bones = {}; for (const name of NAMES) { const [parent, x, y, z] = BONES[name], b = bones[name] = new THREE.Bone(); if (parent) { const q = BONES[parent]; b.position.set(x - q[1], y - q[2], z - q[3]); bones[parent].add(b); } else b.position.set(x, y, z); }
         this.bones = bones; this.material = new THREE.MeshLambertMaterial({ vertexColors: true }); this.mesh = new THREE.SkinnedMesh(G, this.material); this.mesh.add(bones.hips); this.mesh.updateMatrixWorld(true); this.mesh.bind(new THREE.Skeleton(NAMES.map(n => bones[n]))); this.mesh.castShadow = true; this.mesh.frustumCulled = false;
-        this.mesh.rotation.y = Math.PI / 2; this.body = new THREE.Group(); this.body.add(this.mesh); this.reset();
+        this.mesh.rotation.y = Math.PI / 2; this.body = new THREE.Group(); this.body.add(this.mesh); if (lift) lifted(this.material, lift);
+        if (line) { this.ink = outlined(line); const o = this.inked = new THREE.SkinnedMesh(G, this.ink); o.bind(this.mesh.skeleton, this.mesh.bindMatrix); o.frustumCulled = false; this.mesh.add(o); } this.reset();
     }
     reset() { this.now = { air: 0, duck: 0, idle: 1, dead: 0, land: 0, lean: 0 }; this.phase = 0; this.time = 0; }
     /** One foot at the time p of its step: place along z, height, tilt of the foot and of the toes. */
@@ -66,13 +73,15 @@ export class Rex {
         }
         const f = n.dead, hop = s.phase === 'gameover' ? Math.max(0, Math.sin(Math.min(1, s.fallen / 0.34) * Math.PI)) * 0.3 : 0; this.body.rotation.z = f * 0.16; this.body.position.y = hop;
     }
-    dispose() { this.mesh.geometry.dispose(); this.material.dispose(); this.mesh.skeleton.dispose(); }
+    dispose() { this.mesh.geometry.dispose(); this.material.dispose(); this.ink?.dispose(); this.mesh.skeleton.dispose(); }
 }
 
 /** Wings bend at the shoulder and at the wrist; every bird beats in its own time. */
 const FLAP = { beat: { value: 0 } };
 function flapping(M) {
-    M.onBeforeCompile = s => {
+    const own = M.onBeforeCompile, key = Object.hasOwn(M, 'customProgramCacheKey') ? M.customProgramCacheKey() : M.type; M.customProgramCacheKey = () => `flap-${key}`;
+    M.onBeforeCompile = (s, r) => {
+        own?.call(M, s, r);
         s.uniforms.beat = FLAP.beat; s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>
             attribute float phase; uniform float beat;
             void wing(inout vec3 p, inout vec3 n) { float side = sign(p.x), x = abs(p.x); if (x < .07) return; float w = beat + phase, a = .22 + .5 * sin(w), b = -.1 + .55 * sin(w - 1.1), c, s; vec2 q = vec2(x - .07, p.y), m = vec2(side * n.x, n.y); float over = max(0., q.x - .39);
@@ -89,14 +98,14 @@ function outline() {
 }
 export class Flock {
     /** detail: 2 the whole sculpture, 1 fewer triangles, 0 a mere outline for the distance. */
-    constructor(most, detail = 2) {
-        const G = this.geometry = detail ? model(detail > 1 ? PTERO : PTERO_FAR) : outline(); this.phase = new THREE.InstancedBufferAttribute(new Float32Array(most), 1); G.setAttribute('phase', this.phase); this.material = flapping(new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide })); this.depth = flapping(new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, side: THREE.DoubleSide }));
-        this.mesh = new THREE.InstancedMesh(G, this.material, most); this.mesh.customDepthMaterial = this.depth; this.mesh.castShadow = true; this.mesh.frustumCulled = false; this.mesh.count = 0; this.most = most; this.at = new THREE.Object3D();
+    constructor(most, detail = 2, { line = 0, lift = null, veil = null } = {}) {
+        const G = this.geometry = detail ? model(detail > 1 ? PTERO : PTERO_FAR) : outline(); this.phase = new THREE.InstancedBufferAttribute(new Float32Array(most), 1); G.setAttribute('phase', this.phase); this.material = flapping(new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide })); if (lift) lifted(this.material, lift); if (veil) { const own = this.material.onBeforeCompile; this.material.customProgramCacheKey = () => 'flap-veil'; this.material.onBeforeCompile = (s, r) => { own.call(this.material, s, r); veil(s); }; } this.depth = flapping(new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, side: THREE.DoubleSide }));
+        this.mesh = new THREE.InstancedMesh(G, this.material, most); this.mesh.customDepthMaterial = this.depth; this.mesh.castShadow = true; this.mesh.frustumCulled = false; this.mesh.count = 0; this.most = most; if (line) { this.ink = flapping(outlined(line)); const o = this.inked = new THREE.InstancedMesh(G, this.ink, most); o.instanceMatrix = this.mesh.instanceMatrix; o.frustumCulled = false; this.mesh.add(o); } this.at = new THREE.Object3D();
     }
     static tick(t) { FLAP.beat.value = t * 13; }
     begin() { this.mesh.count = 0; }
     /** A bird at x, y, z that flies towards `turn` (rad, 0 = +z). */
     put(x, y, z, size, turn, phase, bank = 0) { const i = this.mesh.count; if (i >= this.most) return; const o = this.at; o.position.set(x, y, z); o.rotation.set(0, turn, bank, 'YXZ'); o.scale.setScalar(size); o.updateMatrix(); this.mesh.setMatrixAt(i, o.matrix); this.phase.array[i] = phase; this.mesh.count = i + 1; }
-    end() { this.mesh.instanceMatrix.needsUpdate = true; this.phase.needsUpdate = true; }
-    dispose() { this.geometry.dispose(); this.material.dispose(); this.depth.dispose(); this.mesh.dispose(); }
+    end() { if (this.inked) this.inked.count = this.mesh.count; this.mesh.instanceMatrix.needsUpdate = true; this.phase.needsUpdate = true; }
+    dispose() { this.geometry.dispose(); this.material.dispose(); this.ink?.dispose(); this.depth.dispose(); this.mesh.dispose(); }
 }
