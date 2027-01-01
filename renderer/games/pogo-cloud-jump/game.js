@@ -1,5 +1,5 @@
 import { inPixels, meadowLayers, plank as woodenPlank } from '../../core/backdrop2d.js';
-import { stats, tile } from '../../core/scenery2d.js';
+import { mixColour, stats, tile } from '../../core/scenery2d.js';
 import { BaseGame } from '../../core/BaseGame.js';
 import { requireFiniteNumber, requirePositiveNumber } from '../../core/SettingsValidation.js';
 
@@ -18,6 +18,18 @@ export const POGO_CLOUD_JUMP_DEFAULTS = Object.freeze({
     mouseAimEnabled: true,      // Aim angle with mouse
     lockMouseYToTop: true,      // Lock mouse Y coordinate to top of window
 });
+
+/** Colours of the sky from top to bottom, from so many metres of height on. */
+const SKY_STOPS = [0, 0.5, 0.85, 1];
+const SKIES = [
+    { from: 0, colours: ['#3ba2e8', '#72c4f8', '#bfe4fb', '#dff3ff'] },
+    { from: 25, colours: ['#2f8fdc', '#67b9f0', '#b4dcf6', '#e6f2f6'] },
+    { from: 50, colours: ['#2a2a6c', '#8a4a86', '#e98a5c', '#ffcf94'] },
+    { from: 75, colours: ['#1c1642', '#4c2860', '#b45a5a', '#eb9a68'] },
+    { from: 110, colours: ['#0a0d26', '#151840', '#2a2256', '#4a3168'] },
+    { from: 190, colours: ['#040612', '#080b20', '#10122c', '#171838'] },
+];
+const scatter = i => { const v = Math.sin(i * 127.1 + 11.7) * 43758.5453; return v - Math.floor(v); };
 
 const MODEL = Object.freeze({
     fixedTimeStep: 1 / 240,
@@ -522,26 +534,10 @@ export default class PogoCloudJumpGame extends BaseGame {
     _drawSkyAndCosmos(ctx, width, height) {
         const altitude = Math.max(0, this.cameraY);
         const grad = ctx.createLinearGradient(0, 0, 0, height);
-
-        if (altitude < 35) {
-            grad.addColorStop(0, '#3ba2e8');
-            grad.addColorStop(0.5, '#72c4f8');
-            grad.addColorStop(1, '#dff3ff');
-        } else if (altitude < 90) {
-            const t = (altitude - 35) / 55;
-            grad.addColorStop(0, '#1c1642');
-            grad.addColorStop(0.45, '#5d2b63');
-            grad.addColorStop(0.85, '#e37a54');
-            grad.addColorStop(1, '#ffc285');
-        } else if (altitude < 180) {
-            grad.addColorStop(0, '#0a0d26');
-            grad.addColorStop(0.6, '#181b47');
-            grad.addColorStop(1, '#34265e');
-        } else {
-            grad.addColorStop(0, '#040612');
-            grad.addColorStop(0.6, '#090d24');
-            grad.addColorStop(1, '#131433');
-        }
+        // The colours flow from one height to the next, without a jump.
+        const next = SKIES.findIndex(sky => sky.from > altitude), upper = SKIES[next < 0 ? SKIES.length - 1 : next], lower = SKIES[next < 0 ? SKIES.length - 1 : next - 1];
+        const part = upper === lower ? 0 : (altitude - lower.from) / (upper.from - lower.from);
+        lower.colours.forEach((colour, i) => grad.addColorStop(SKY_STOPS[i], mixColour(colour, upper.colours[i], part)));
 
         ctx.fillStyle = grad;
         ctx.fillRect(0, 0, width, height);
@@ -549,9 +545,9 @@ export default class PogoCloudJumpGame extends BaseGame {
 
         if (altitude > 40) {
             const starAlpha = Math.min(1, (altitude - 40) / 40);
-            for (let i = 0; i < 30; i++) {
-                const sx = ((i * 149 + 33) % (width - 30)) + 15;
-                const sy = (i * 83) % (height - 30) + 15;
+            for (let i = 0; i < 90; i++) {
+                const sx = scatter(i) * width;
+                const sy = scatter(i + 500) * height;
                 const pulse = 0.5 + 0.5 * Math.sin(this.elapsed * 3.5 + i * 2.1);
                 ctx.fillStyle = `rgba(255, 255, 255, ${starAlpha * pulse * 0.85})`;
                 ctx.beginPath();

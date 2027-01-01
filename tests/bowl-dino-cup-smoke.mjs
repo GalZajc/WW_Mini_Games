@@ -137,26 +137,29 @@ try {
     const dino = await client.evaluate(`(async () => {
         const config = window.app.gameLoader.games.find(item => item._id === 'dino-runner');
         await window.app.launchGame(config);
-        const game = window.app.currentGame;
-        const initial = { phase: game.phase, button: game.playButton?.textContent, y: game.dinoY };
-        game.playButton.click();
-        const afterPlay = { phase: game.phase, y: game.dinoY };
-        game._jump();
-        for (let index = 0; index < 20; index++) game._step(1 / 240);
-        const jumped = game.dinoY > 0;
-        game.dinoY = 0;
-        game.dinoVelocityY = 0;
-        game.onGround = true;
-        game.distance = game.obstacles[0].x - 2.65;
-        game._step(1 / 240);
-        return {
-            initial, afterPlay, jumped, phase: game.phase,
-            replay: game.playButton?.textContent,
-        };
+        const results = {};
+        for (const mode of ['side', 'lanes']) {
+            window.app.currentGame.selectMode(mode);
+            const game = window.app.currentGame.child;
+            game.submitScore = () => {};
+            const ready = game.phase, title = game.note()?.[0];
+            game.phase = 'running';
+            game.run.jump();
+            for (let index = 0; index < 20; index++) game.run.step(1 / 240);
+            const jumped = game.run.y > 0;
+            const wall = { id: 1, type: 'cactus', look: 'tall', cluster: 1, lane: game.run.lane, span: 1, y: 0, width: 1, height: 9, x: game.run.x };
+            game.run.obstacles = [wall];
+            game.update(1 / 60);
+            game.render();
+            const fallen = game.phase;
+            game.restart();
+            results[mode] = { ready, title, jumped, fallen, again: game.phase, distance: game.run.distance };
+            window.app.currentGame.returnToModeSelector();
+        }
+        return results;
     })()`);
-    if (dino.initial.phase !== 'ready' || dino.initial.button !== 'Play' || dino.initial.y !== 0
-        || dino.afterPlay.phase !== 'running' || dino.afterPlay.y !== 0 || !dino.jumped
-        || dino.phase !== 'gameover' || dino.replay !== 'Play again') {
+    if (Object.values(dino).length !== 2 || Object.values(dino).some(mode => mode.ready !== 'ready' || !mode.title
+        || !mode.jumped || mode.fallen !== 'gameover' || mode.again !== 'ready' || mode.distance !== 0)) {
         throw new Error(`Dino smoke failed: ${JSON.stringify(dino)}`);
     }
     await client.evaluate(`window.app.exitGame()`);

@@ -504,33 +504,29 @@ try {
     const dino = await client.evaluate(`(async () => {
         const config = window.app.gameLoader.games.find(game => game._id === 'dino-runner');
         await window.app.launchGame(config);
-        const game = window.app.currentGame;
-        const ready = {
-            phase: game.phase,
-            obstacleCount: game.obstacles.length,
-            playButton: game.playButton?.textContent,
-        };
-        game._startRun();
-        game._jump();
-        for (let frame = 0; frame < 100; frame++) game.update(1 / 240);
-        const airborne = game.dinoY > 0;
-        const obstacle = game.obstacles[0];
-        game.dinoY = 0;
-        game.dinoVelocityY = 0;
-        game.distance = obstacle.x - 2.65;
-        game._step(1 / 240);
+        window.app.currentGame.selectMode('side');
+        const game = window.app.currentGame.child, run = game.run;
+        const ready = { phase: game.phase, obstacleCount: run.obstacles.length };
+        game.submitScore = () => {};
+        game.phase = 'running';
+        run.jump();
+        for (let frame = 0; frame < 40; frame++) game.update(1 / 240);
+        const airborne = run.y > 0;
+        run.y = 0;
+        run.vy = 0;
+        run.distance = run.obstacles[0].x - 2.65;
+        game.update(1 / 60);
         game.render();
         return {
             ...ready,
             airborne,
             phaseAfterCollision: game.phase,
-            replayButton: game.playButton?.textContent,
-            finite: [game.distance, game.dinoY, game.dinoVelocityY].every(Number.isFinite),
+            finite: [run.distance, run.y, run.vy].every(Number.isFinite),
             settingsCount: game.constructor.getSettingsSchema().length,
         };
     })()`);
-    if (dino.phase !== 'ready' || dino.playButton !== 'Play' || dino.obstacleCount < 2 || !dino.airborne
-        || dino.phaseAfterCollision !== 'gameover' || dino.replayButton !== 'Play again'
+    if (dino.phase !== 'ready' || dino.obstacleCount < 2 || !dino.airborne
+        || dino.phaseAfterCollision !== 'gameover'
         || !dino.finite || dino.settingsCount < 5) {
         throw new Error(`Dino Runner integration failed: ${JSON.stringify(dino)}`);
     }
