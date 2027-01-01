@@ -6,7 +6,7 @@ import { mixColour, seeded, sheet } from '../../core/scenery2d.js';
 import { GridFlightBase } from './base.js';
 
 // One cell is one unit. The cube stays at z = 0 and the ship moves past it.
-const LOOK = Object.freeze({ walls: 5, tile: 10, ahead: 260, behind: 60, fov: 46, open: 0.22, fog: '#4f6673', haze: 0.0135, light: '#f4fbff', beam: 0.95, mist: 14, reach: 70, shards: 900, shock: 34 });
+export const LOOK = Object.freeze({ walls: 5, tile: 10, ahead: 260, behind: 60, fov: 46, open: 0.22, fog: '#4f6673', haze: 0.0135, light: '#f4fbff', beam: 0.95, mist: 14, reach: 70, shards: 900, shock: 34 });
 
 /** Distance to whatever solid is behind this pixel, from the depth picture of the scene. */
 const DEPTH = `uniform sampler2D depths; uniform vec2 pixels, range;
@@ -17,7 +17,7 @@ float solid(vec3 d) { float z = texture2D(depths, gl_FragCoord.xy / pixels).r, f
  * the first solid thing, so it never fights with a wall for the same pixel. Between the faces of the wall
  * around the cube (wall.x > z > wall.y) the light gets only as far as the slabs have opened (wall.z).
  */
-const BEAM = {
+export const BEAM = {
     vertex: 'varying vec3 at; void main() { vec4 w = modelMatrix * vec4(position, 1.); at = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }',
     fragment: `varying vec3 at; uniform vec3 lo, hi, from, axis, wall; uniform float strength, reach, time, drift, haze; ${DEPTH}
     float wisp(vec3 p) { return .5 + .5 * sin(p.x * 1.7 + sin(p.z * .55 + time * .5) * 1.6) * sin(p.y * 1.9 + sin(p.z * .43 - time * .4) * 1.5) * cos(p.z * .8 + p.x * .6); }
@@ -88,11 +88,12 @@ function flatFrame(w, h, bar) {
 
 export default class Tunnel3D extends GridFlightBase {
     static title = 'Starship Tunnel';
+    static haze = LOOK.haze;
 
     build() {
         const f = this.flight; this.W = f.cols; this.H = f.rows; this.own = []; const keep = o => { this.own.push(o); return o; };
         this.renderer = new THREE.WebGLRenderer({ canvas: this.canvas, antialias: true }); this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.5)); this.renderer.setSize(window.innerWidth, window.innerHeight, false);
-        this.scene = new THREE.Scene(); this.scene.background = new THREE.Color(LOOK.fog); this.scene.fog = new THREE.FogExp2(LOOK.fog, LOOK.haze); this.camera = new THREE.PerspectiveCamera(LOOK.fov, window.innerWidth / window.innerHeight, 0.25, LOOK.ahead + 90);
+        this.scene = new THREE.Scene(); this.scene.background = new THREE.Color(LOOK.fog); this.scene.fog = new THREE.FogExp2(LOOK.fog, this.constructor.haze); this.camera = new THREE.PerspectiveCamera(LOOK.fov, window.innerWidth / window.innerHeight, 0.25, LOOK.ahead + 90);
         // Depth of everything solid, drawn before the picture; light and mist read it.
         this.depth = new THREE.WebGLRenderTarget(1, 1, { depthTexture: new THREE.DepthTexture(1, 1, THREE.UnsignedIntType) }); this.solidMaterial = keep(new THREE.MeshBasicMaterial({ colorWrite: false })); this.soft = []; this.seen = { depths: { value: this.depth.depthTexture }, pixels: { value: new THREE.Vector2() }, range: { value: new THREE.Vector2(this.camera.near, this.camera.far) } };
         this.scene.add(new THREE.HemisphereLight('#e2f6ff', '#4a6478', 1.7)); this.lamp = new THREE.PointLight('#dff7ff', 60, 60, 1.6); this.nose = new THREE.PointLight(LOOK.light, 22, 26, 1.6); this.scene.add(this.lamp, this.nose);
@@ -106,19 +107,10 @@ export default class Tunnel3D extends GridFlightBase {
 
         this.front = keep(new THREE.MeshStandardMaterial({ map: keep(bulkhead(f.cols, f.rows)), roughness: 0.5, metalness: 0.15, emissive: '#16242f', emissiveIntensity: 0.6 })); this.lining = keep(new THREE.MeshBasicMaterial({ color: '#dfeaf0' })); this.rimMaterial = keep(new THREE.MeshBasicMaterial({ color: '#ffffff', fog: false }));
         this.spot = keep(softSpot()); const light = (colour, opacity, extra) => keep(new THREE.MeshBasicMaterial({ color: colour, map: this.spot, transparent: true, opacity, blending: THREE.AdditiveBlending, depthWrite: false, ...extra })), square = keep(new THREE.PlaneGeometry(1, 1)), rim = keep(flatFrame(1, 1, 0.07)), halo = light(LOOK.light, 0.32, { fog: false });
-        this.pool = Array.from({ length: LOOK.walls }, () => {
-            const group = new THREE.Group(), slabs = Array.from({ length: 4 }, () => new THREE.Mesh(new THREE.BufferGeometry(), [this.lining, this.lining, this.lining, this.lining, this.front, this.front])), edge = new THREE.Mesh(rim, this.rimMaterial), glow = new THREE.Mesh(square, halo); glow.scale.setScalar(3.4); group.add(...slabs, edge, glow); this.scene.add(group); return { group, slabs, edge, glow, wall: null };
-        });
+        this.square = square; this._walls(keep, square, rim, halo);
 
-        const [hull, lights] = hullPlate(); keep(hull); keep(lights); this.cube = new THREE.Mesh(keep(new RoundedBoxGeometry(0.985, 0.985, 0.985, 3, 0.05)), keep(new THREE.MeshStandardMaterial({ map: hull, emissiveMap: lights, emissive: '#ffffff', emissiveIntensity: 1.1, roughness: 0.35, metalness: 0.1 }))); this.scene.add(this.cube);
-        this.flame = new THREE.Mesh(square, light(LOOK.light, 0.9)); this.scene.add(this.flame);
-        // Six shafts of white light out of the cube, one through each face, and the bright squares where they land.
-        const lit = keep(texture(sheet(96, 96, (q, n) => { q.filter = 'blur(6px)'; q.fillStyle = '#fff'; q.fillRect(16, 16, n - 32, n - 32); }))), cell = keep(new THREE.BoxGeometry(1, 1, 1)), v = (...a) => ({ value: new THREE.Vector3(...a) }); 
-        this.beams = [[-1, 0, 0], [1, 0, 0], [0, -1, 0], [0, 1, 0], [0, 0, -1], [0, 0, 1]].map(axis => {
-            const uniforms = { lo: v(), hi: v(), from: v(), axis: v(...axis), strength: { value: LOOK.beam }, reach: { value: LOOK.reach }, time: { value: 0 }, drift: { value: 0 }, haze: { value: LOOK.haze }, wall: v(), ...this.seen };
-            const mesh = new THREE.Mesh(cell, keep(new THREE.ShaderMaterial({ uniforms, vertexShader: BEAM.vertex, fragmentShader: BEAM.fragment, transparent: true, depthWrite: false, depthTest: false, side: THREE.BackSide, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcColorFactor }))); mesh.frustumCulled = false; mesh.renderOrder = 4;
-            const spot = new THREE.Mesh(square, keep(new THREE.MeshBasicMaterial({ color: LOOK.light, map: lit, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, fog: false }))); spot.rotation.set(axis[1] * Math.PI / 2, -axis[0] * Math.PI / 2, 0); spot.renderOrder = 3; this.scene.add(mesh, spot); return { axis, mesh, uniforms, spot };
-        });
+        const [hull, lights] = hullPlate(); keep(hull); keep(lights); this._body(keep, keep(new THREE.MeshStandardMaterial({ map: hull, emissiveMap: lights, emissive: '#ffffff', emissiveIntensity: 1.1, roughness: 0.35, metalness: 0.1 })));
+        this.flame = new THREE.Mesh(square, light(LOOK.light, 0.9)); this.scene.add(this.flame); this._shafts(keep, square);
         const puffs = keep(new THREE.CanvasTexture(sheet(256, 256, (q, n) => { const r = seeded(19); q.fillStyle = '#000'; q.fillRect(0, 0, n, n); for (let i = 0; i < 150; i++) { const x = r() * n, y = r() * n, a = 16 + r() * 46; for (const dx of [-n, 0, n]) for (const dy of [-n, 0, n]) { const g = q.createRadialGradient(x + dx, y + dy, 0, x + dx, y + dy, a); g.addColorStop(0, 'rgba(255,255,255,.22)'); g.addColorStop(1, 'rgba(255,255,255,0)'); q.fillStyle = g; q.fillRect(x + dx - a, y + dy - a, 2 * a, 2 * a); } } }))); puffs.wrapS = puffs.wrapT = THREE.RepeatWrapping;
         this.mist = Array.from({ length: LOOK.mist }, (_, i) => { const m = new THREE.Mesh(square, keep(new THREE.ShaderMaterial({ uniforms: { puffs: { value: puffs }, colour: { value: new THREE.Color('#a9bfca') }, strength: { value: 0.3 }, seed: { value: i * 0.618 }, time: { value: 0 }, ...this.seen }, vertexShader: MIST.vertex, fragmentShader: MIST.fragment, transparent: true, depthWrite: false, depthTest: false }))); m.scale.set(this.W, this.H, 1); m.renderOrder = 2; m.frustumCulled = false; this.scene.add(m); return m; });
 
@@ -135,6 +127,22 @@ export default class Tunnel3D extends GridFlightBase {
         // Draws the wreckage once, out of sight, so the first crash does not wait for the graphics card.
         const parts = [this.shards, this.sparks, this.flash, this.streaks, ...this.smoke.map(s => s.m), ...this.chips.map(c => c.mesh)], shown = parts.map(o => o.visible); parts.forEach(o => { o.visible = true; o.frustumCulled = false; }); this.soft = [...this.beams.flatMap(b => [b.mesh, b.spot]), ...this.mist, ...this.smoke.map(s => s.m), ...this.pool.map(p => p.glow), this.flame, this.flash, this.sparks, this.streaks]; this._draw(); parts.forEach((o, i) => { o.visible = shown[i]; });
     }
+    /** The walls that are in sight, used again and again. */
+    _walls(keep, square, rim, halo) {
+        this.pool = Array.from({ length: LOOK.walls }, () => {
+            const group = new THREE.Group(), slabs = Array.from({ length: 4 }, () => new THREE.Mesh(new THREE.BufferGeometry(), [this.lining, this.lining, this.lining, this.lining, this.front, this.front])), edge = new THREE.Mesh(rim, this.rimMaterial), glow = new THREE.Mesh(square, halo); glow.scale.setScalar(3.4); group.add(...slabs, edge, glow); this.scene.add(group); return { group, slabs, edge, glow, wall: null };
+        });
+    }
+    _body(keep, material) { this.cube = new THREE.Mesh(keep(new RoundedBoxGeometry(0.985, 0.985, 0.985, 3, 0.05)), material); this.scene.add(this.cube); }
+    _shafts(keep, square) {
+        // Six shafts of white light out of the cube, one through each face, and the bright squares where they land.
+        const lit = keep(texture(sheet(96, 96, (q, n) => { q.filter = 'blur(6px)'; q.fillStyle = '#fff'; q.fillRect(16, 16, n - 32, n - 32); }))), cell = keep(new THREE.BoxGeometry(1, 1, 1)), v = (...a) => ({ value: new THREE.Vector3(...a) }); 
+        this.beams = [[-1, 0, 0], [1, 0, 0], [0, -1, 0], [0, 1, 0], [0, 0, -1], [0, 0, 1]].map(axis => {
+            const uniforms = { lo: v(), hi: v(), from: v(), axis: v(...axis), strength: { value: LOOK.beam }, reach: { value: LOOK.reach }, time: { value: 0 }, drift: { value: 0 }, haze: { value: LOOK.haze }, wall: v(), ...this.seen };
+            const mesh = new THREE.Mesh(cell, keep(new THREE.ShaderMaterial({ uniforms, vertexShader: BEAM.vertex, fragmentShader: BEAM.fragment, transparent: true, depthWrite: false, depthTest: false, side: THREE.BackSide, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcColorFactor }))); mesh.frustumCulled = false; mesh.renderOrder = 4;
+            const spot = new THREE.Mesh(square, keep(new THREE.MeshBasicMaterial({ color: LOOK.light, map: lit, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, fog: false }))); spot.rotation.set(axis[1] * Math.PI / 2, -axis[0] * Math.PI / 2, 0); spot.renderOrder = 3; this.scene.add(mesh, spot); return { axis, mesh, uniforms, spot };
+        });
+    }
 
     _x(x) { return x - (this.flight.cols - 1) / 2; }
     _h(z) { return z - (this.flight.rows - 1) / 2; }
@@ -143,14 +151,18 @@ export default class Tunnel3D extends GridFlightBase {
     crashSound() { this.audio.playExplosion(this.volume); }
     onCrash() {
         this.cube.visible = this.flame.visible = false; const v = Math.min(30, 8 + this.flight.base * 0.6), q = Math.random; let i = 0; this._burst(v);
-        for (const x of [-1, 0, 1]) for (const y of [-1, 0, 1]) for (const z of [-1, 0, 1]) { const c = this.chips[i++]; c.mesh.visible = true; c.mesh.position.copy(this.cube.position).add(new THREE.Vector3(x, y, z).multiplyScalar(0.33)); c.v.set(x * 5 + q() * 8 - 4, y * 5 + 2 + q() * 5, q() * v * 0.9 - 2); c.w.set(q() * 12 - 6, q() * 12 - 6, q() * 12 - 6); }
+        for (const x of [-1, 0, 1]) for (const y of [-1, 0, 1]) for (const z of [-1, 0, 1]) { const c = this.chips[i++]; c.mesh.visible = true; c.mesh.position.copy(this._origin()).add(new THREE.Vector3(x, y, z).multiplyScalar(0.33)); c.v.set(x * 5 + q() * 8 - 4, y * 5 + 2 + q() * 5, q() * v * 0.9 - 2); c.w.set(q() * 12 - 6, q() * 12 - 6, q() * 12 - 6); }
     }
+
+    /** Where a piece of the destroyed body starts; whether the wall is open at this place. */
+    _origin() { return this.cube.position; }
+    _isHole(wall, x, y) { return Math.abs(x - this._x(wall.x)) < 0.5 && Math.abs(y - this._h(wall.z)) < 0.5; }
 
     /** The wall breaks up around the point of impact; the shock runs outwards, so the far pieces start later. */
     _burst(power) {
-        const f = this.flight, wall = f.hit, q = Math.random, at = this.cube.position, z = -0.5 - f.thickness / 2; this.burst = { t: 0, x: at.x, y: at.y }; this.debris.length = 0; this.fly.length = 0;
+        const f = this.flight, wall = f.hit, q = Math.random, at = this.cube.position, z = -f.front - f.thickness / 2; this.burst = { t: 0, x: at.x, y: at.y }; this.debris.length = 0; this.fly.length = 0;
         for (let i = 0; i < this.nx; i++) for (let j = 0; j < this.ny; j++) {
-            const x = Math.min(this.W / 2 - this.piece / 2, -this.W / 2 + (i + 0.5) * this.piece), y = Math.min(this.H / 2 - this.piece / 2, -this.H / 2 + (j + 0.5) * this.piece); if (wall && this.piece <= 1 && Math.abs(x - this._x(wall.x)) < 0.5 && Math.abs(y - this._h(wall.z)) < 0.5) continue;
+            const x = Math.min(this.W / 2 - this.piece / 2, -this.W / 2 + (i + 0.5) * this.piece), y = Math.min(this.H / 2 - this.piece / 2, -this.H / 2 + (j + 0.5) * this.piece); if (wall && this.piece <= 1 && this._isHole(wall, x, y)) continue;
             const dx = x - at.x, dy = y - at.y, d = Math.hypot(dx, dy) || 0.1, near = 1 / (1 + d * 0.22), push = power * (0.35 + near) * (0.6 + q() * 0.7), side = push * (0.35 + 0.5 * q()); const back = q() < 0.38 ? 0.55 : -1;
             this.debris.push({ p: new THREE.Vector3(x, y, z), v: new THREE.Vector3(dx / d * side + (q() - 0.5) * 3, dy / d * side + (q() - 0.2) * 4, back * push * (0.5 + q() * 0.8)), r: new THREE.Quaternion(), axis: new THREE.Vector3(q() - 0.5, q() - 0.5, q() - 0.5).normalize(), w: (3 + q() * 13) * (0.4 + near), wait: d / LOOK.shock, size: 0.55 + q() * 0.45 });
         }
@@ -186,7 +198,7 @@ export default class Tunnel3D extends GridFlightBase {
     update(dt) {
         super.update(dt); const f = this.flight, rush = f.dashing ? Math.min(1, (f.speed / f.base - 1) / 6) : 0; this.rush = (this.rush ?? 0) + (rush - (this.rush ?? 0)) * (1 - Math.exp(-dt * 18));
         // Close to the wall the cube catches up with its cell, so it slides into the hole without a jump.
-        const room = f.inside ? 0 : Math.max(0, (f.nextWall.y - f.y - 0.5) * 0.6); this.viewX = f.x + Math.max(-room, Math.min(room, this.viewX - f.x)); this.viewZ = f.z + Math.max(-room, Math.min(room, this.viewZ - f.z)); this._debris(dt);
+        const room = f.inside ? 0 : Math.max(0, (f.nextWall.y - f.y - f.front) * 0.6); this.viewX = f.x + Math.max(-room, Math.min(room, this.viewX - f.x)); this.viewZ = f.z + Math.max(-room, Math.min(room, this.viewZ - f.z)); this._debris(dt);
         if (this.phase === 'dead') for (const c of this.chips) { c.v.y -= 7 * dt; c.mesh.position.addScaledVector(c.v, dt); c.mesh.rotation.x += c.w.x * dt; c.mesh.rotation.y += c.w.y * dt; if (c.mesh.position.y < -this.H / 2) { c.mesh.position.y = -this.H / 2; c.v.y *= -0.35; } }
         const x = this._x(this.viewX), y = this._h(this.viewZ); this.cube.position.set(x, y, 0); const size = 1.5 + this.rush * 1.6 + Math.sin(this.clock * 31) * 0.08; this.flame.position.set(x, y, 0.52); this.flame.scale.set(size, size, 1); this.flame.material.opacity = 0.35 + this.rush * 0.6;
         for (const s of this.sides) s.map.offset.y = s.sign * f.y / LOOK.tile % 1;
@@ -195,7 +207,7 @@ export default class Tunnel3D extends GridFlightBase {
         for (let i = first; i < first + LOOK.walls; i++) {
             const wall = f.wall(i), p = this.pool[i % LOOK.walls]; this._place(p, wall); p.group.position.z = -(wall.y + f.thickness / 2 - f.y); let open = 0;
             // The wall opens only when the last face of the cube has entered the hole.
-            const deep = f.y - 0.5 - wall.y; if (i < f.next && deep >= -1e-6) { p.passedAt ??= this.clock; open = Math.min(1, Math.max((this.clock - p.passedAt) / LOOK.open, deep / depth)); open = open * open * (3 - 2 * open); }
+            const deep = f.y - f.back - wall.y; if (i < f.next && (p.passedAt != null || deep >= -1e-6)) { p.passedAt ??= this.clock; open = Math.min(1, Math.max((this.clock - p.passedAt) / LOOK.open, deep / depth)); open = open * open * (3 - 2 * open); }
             if (this.burst && wall === f.hit) open = 1; p.open = open;
             p.group.visible = open < 1 && p.group.position.z > -LOOK.ahead; for (const m of p.slabs) if (m.userData.way) m.position.set(m.userData.dx * m.userData.way * open, m.userData.dy * m.userData.way * open, 0); p.edge.visible = p.glow.visible = i >= f.next;
         }
@@ -218,10 +230,12 @@ export default class Tunnel3D extends GridFlightBase {
             const far = az ? -end : Math.abs(ax ? (ax < 0 ? lo.x : hi.x) - x : (ay < 0 ? lo.y : hi.y) - y), size = 1.45 + far * 0.012; b.spot.visible &&= az ? az < 0 && stop : true; b.spot.scale.setScalar(size); b.spot.material.opacity = this.fade * (az ? 0.95 : 0.8); b.spot.position.set(ax ? ax * (this.W / 2 - 0.03) : x, ay ? ay * (this.H / 2 - 0.03) : y, az ? end + 0.06 : 0);
         }
     }
+    /** How far the camera stands aside from its usual place, and how many times farther than usual. */
+    _aside() { return [0, 0, 1]; }
     _view(dt) {
-        const tan = Math.tan(LOOK.fov * Math.PI / 360), d = Math.max(this.H * 0.66, this.W * 0.66 / this.camera.aspect, 3) / tan, x = this._x(this.viewX) * 0.55, y = this._h(this.viewZ) * 0.55 + Math.min(0.9, this.H * 0.1), k = this.look ? 1 - Math.exp(-dt * 11) : 1, l = this.look ||= { x, y };
-        l.x += (x - l.x) * k; l.y += (y - l.y) * k; l.d = d; const room = v => Math.max(0, v / 2 - 0.3), cx = Math.max(-room(this.W), Math.min(room(this.W), l.x)), cy = Math.max(-room(this.H), Math.min(room(this.H), l.y));
-        this.camera.fov = LOOK.fov + this.rush * 22; this.camera.updateProjectionMatrix(); const shake = this.burst ? 0.55 * Math.exp(-this.burst.t * 3.4) : 0, t = this.clock * 60; this.camera.position.set(cx + shake * Math.sin(t * 1.3), cy + shake * Math.sin(t * 1.7 + 2), d - this.rush * d * 0.25); this.camera.lookAt(cx * 0.8, cy * 0.72, -d * 2.5); this.lamp.position.set(cx, cy, d * 0.4);
+        const tan = Math.tan(LOOK.fov * Math.PI / 360), [ax, ay, far] = this._aside(), d = Math.max(this.H * 0.66, this.W * 0.66 / this.camera.aspect, 3) / tan * far, x = this._x(this.viewX) * 0.55, y = this._h(this.viewZ) * 0.55 + Math.min(0.9, this.H * 0.1), k = this.look ? 1 - Math.exp(-dt * 11) : 1, l = this.look ||= { x, y };
+        l.x += (x - l.x) * k; l.y += (y - l.y) * k; l.d = d; const room = v => Math.max(0, v / 2 - 0.3), cx = Math.max(-room(this.W), Math.min(room(this.W), l.x + ax)), cy = Math.max(-room(this.H), Math.min(room(this.H), l.y + ay));
+        this.camera.fov = LOOK.fov + this.rush * 22; this.camera.updateProjectionMatrix(); const shake = this.burst ? 0.55 * Math.exp(-this.burst.t * 3.4) : 0, t = this.clock * 60; this.camera.position.set(cx + shake * Math.sin(t * 1.3), cy + shake * Math.sin(t * 1.7 + 2), d - this.rush * d * 0.25); this.camera.lookAt(cx * 0.8 - ax * 1.5, cy * 0.72 - ay * 1.5, -d * 2.5); this.lamp.position.set(cx, cy, d * 0.4);
     }
     /** First the depth of everything solid, then the picture. */
     _draw() {

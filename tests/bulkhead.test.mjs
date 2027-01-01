@@ -1,6 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { GridFlight, validateGrid } from '../renderer/games/bulkhead/rules.js';
+import { ShapeFlight, validateShapes } from '../renderer/games/bulkhead/shape-rules.js';
+import { TURNS, extent, grow, keyOf, orientations, pairing, passes, silhouette, tightest, turned } from '../renderer/games/bulkhead/shapes.js';
 import { trimRecords } from '../renderer/core/RecordsManager.js';
 
 // The tests name every setting they need, so new defaults cannot change them.
@@ -58,3 +60,55 @@ test('old records may go, the best one of each combination of settings stays', (
     const make = (k, score) => ({ settingsKey: k, results: { score } }), list = [make('a', 90), make('b', 7), ...Array.from({ length: 700 }, (_, i) => make('a', i % 50))], kept = trimRecords(list, 500);
     assert.ok(kept.includes(list[0]) && kept.includes(list[1]) && kept.length < 505); assert.deepEqual(kept.slice(-500), list.slice(-500));
 });
+
+/* The shape modes. */
+const SHAPES = { cols: 9, rows: 8, startSpeed: 8, acceleration: 0, gapMin: 40, gapMax: 50, wallThickness: 1, cubes: 5, traps: 1, changeShape: true, holdRepeat: false };
+const shapes = (settings, seed = 1) => new ShapeFlight({ ...SHAPES, ...settings }, seeded(seed));
+/** The shortest list of turns after which the silhouette is the one of the hole. */
+function turnsTo(cells, goal, solid) {
+    const want = keyOf(silhouette(goal)), seen = new Set([keyOf(cells)]), queue = [[cells, []]];
+    for (const [c, way] of queue) { if (keyOf(silhouette(c)) === want) return way; for (const name of solid ? Object.keys(TURNS) : ['left', 'right']) { const t = turned(c, name), key = keyOf(t); if (!seen.has(key)) { seen.add(key); queue.push([t, [...way, name]]); } } }
+    return null;
+}
+const KEY = { left: 'rollLeft', right: 'rollRight' };
+/** Turns the body and moves it in front of the hole, using only keys. */
+function solve(f) {
+    const w = f.nextWall, way = turnsTo(f.cells, w.goal, f.solid); assert.ok(way, 'no way to hold the body'); for (const name of way) { f.press(KEY[name] || name); f.release(KEY[name] || name); }
+    const low = (list, k) => Math.min(...list.map(c => c[k]));
+    for (let i = 0; i < 60; i++) { const dx = low(w.hole, 0) - low(f.cells, 0) - f.x, dz = low(w.hole, 1) - low(f.cells, 1) - f.z, d = dx < 0 ? 'left' : dx > 0 ? 'right' : dz < 0 ? 'down' : dz > 0 ? 'up' : null; if (!d) return way.length; f.press(d); f.release(d); }
+    assert.fail('the hole cannot be reached');
+}
+test('shapes: four equal turns give the old body, opposite turns cancel, in space there are 24 ways', () => {
+    const cells = [[0, 0, 0], [1, 0, 0], [0, 1, 0], [0, 2, 0], [0, 0, 1]]; for (const name of Object.keys(TURNS)) { let c = cells; for (let i = 0; i < 4; i++) c = turned(c, name); assert.deepEqual(c, cells, name); }
+    for (const [a, b] of [['left', 'right'], ['yawLeft', 'yawRight'], ['tipAway', 'tipBack']]) assert.deepEqual(turned(turned(cells, a), b), cells); assert.equal(orientations(cells, true).length, 24);
+});
+test('shapes: the turns go the way the keys promise', () => {
+    assert.deepEqual(turned([[1, 0, 0]], 'left'), [[0, 1, 0]]); assert.deepEqual(turned([[0, 0, 1]], 'yawLeft'), [[-1, 0, 0]]); assert.deepEqual(turned([[0, 1, 0]], 'tipAway'), [[0, 0, 1]]);
+});
+test('shapes: every wall can be passed with the keys, in the plane and in space, for every number of cubes', () => {
+    for (const solid of [false, true]) for (const cubes of [1, 2, 3, 4, 5, 6, 7]) for (const changeShape of [true, false]) { const f = shapes({ solid, cubes, changeShape, traps: 2 }, 10 * cubes + Number(solid)); while (!f.dead && f.score < 25) { if (!f.inside && !f.dashing) { solve(f); assert.ok(f.fits(f.nextWall)); f.dash(); } f.step(1 / 60); } assert.equal(f.score, 25, `${solid} ${cubes}`); }
+});
+test('shapes: holes have as many cells as the body shows, lie in the grid, and traps let it through in no orientation', () => {
+    for (const solid of [false, true]) { const f = shapes({ solid, traps: 3, cols: 14, rows: 11 }, 5); let traps = 0, turns = 0; for (let i = 0; i < 150; i++) {
+        const w = f.wall(i), shadows = orientations(w.shape, solid).map(silhouette); assert.equal(w.shape.length, 5); assert.equal(w.hole.length, silhouette(w.goal).length); assert.ok(passes(shadows, w.hole)); if (!solid) assert.equal(w.hole.length, 5);
+        for (const [x, z] of [...w.hole, ...w.traps.flat()]) assert.ok(x >= 0 && x < 14 && z >= 0 && z < 11);
+        for (const t of w.traps) { assert.ok(!passes(shadows, t)); assert.equal(t.length, w.hole.length); for (const [x, z] of t) for (const o of [w.hole, ...w.traps.filter(o => o !== t)]) for (const [a, b] of o) assert.ok(Math.max(Math.abs(a - x), Math.abs(b - z)) > 1); }
+        // All openings together give no other way through.
+        assert.ok(!passes(shadows, [...w.open].filter(c => !w.hole.some(([x, z]) => x + 14 * z === c)).map(c => [c % 14, Math.floor(c / 14)]))); traps += w.traps.length; turns += turnsTo(w.shape, w.goal, solid).length > 0;
+    } assert.ok(traps > 300, `${traps} traps`); assert.ok(turns > 120, `${turns} walls need a turn`); }
+});
+test('shapes: in space the body has all three dimensions and no silhouette of a hole can be passed end-on', () => {
+    for (let s = 0; s < 60; s++) { const c = grow(5, true, seeded(s)), all = orientations(c, true).map(silhouette); assert.ok(extent(c).every(([a, b]) => b > a)); for (const o of tightest(c, true)) { const hole = silhouette(o); assert.ok(!all.some(x => x.length < hole.length && passes([x], hole))); } }
+});
+test('shapes: a turn at the edge pushes the body back into the grid; the body never leaves it', () => {
+    const f = shapes({ solid: true, gapMin: 900, gapMax: 900 }, 8), r = seeded(77), keys = ['left', 'right', 'up', 'down', 'rollLeft', 'rollRight', 'yawLeft', 'yawRight', 'tipAway', 'tipBack'];
+    for (let i = 0; i < 4000; i++) { const k = keys[Math.floor(r() * keys.length)]; f.press(k); f.release(k); for (const [x, z] of f.cells) assert.ok(f.x + x >= 0 && f.x + x < 9 && f.z + z >= 0 && f.z + z < 8); }
+});
+test('shapes: a turn pressed inside a hole waits until the body is out, and the new body never touches the old wall', () => {
+    for (const solid of [false, true]) { const f = shapes({ solid }, 21); solve(f); f.dash(); while (!f.inside) f.step(1 / 240); const wall = f.inside, old = f.cells; f.press('rollLeft'); f.release('rollLeft'); assert.equal(f.cells, old); while (f.inside) f.step(1 / 240); assert.deepEqual(f.cells, turned(f.nextWall.shape, 'left')); assert.ok(f.y - f.back >= wall.y + f.thickness - 1e-6); assert.deepEqual(f.changes.slice(-2).map(c => c.turn || 'new'), ['new', 'left']); }
+});
+test('shapes: a body in the wrong orientation or in a trap crashes with its front on the wall', () => {
+    const f = shapes({ solid: true }, 31), w = f.wall(0); while (!f.dead) f.step(1 / 60); assert.equal(f.score, 0); assert.ok(Math.abs(f.y + f.front - w.y) < 1e-9);
+});
+test('shapes: the cubes of the old body are all used once in the new one', () => { for (let s = 0; s < 30; s++) assert.deepEqual(pairing(grow(6, true, seeded(s)), grow(6, true, seeded(s + 99))).slice().sort(), [0, 1, 2, 3, 4, 5]); });
+test('shapes: impossible settings are refused', () => { for (const [s, solid] of [[{ cubes: 0 }, false], [{ cubes: 2.5 }, false], [{ traps: -1 }, false], [{ cubes: 9 }, false], [{ gapMin: 10 }, true]]) assert.throws(() => validateShapes({ ...SHAPES, ...s }, { solid })); });

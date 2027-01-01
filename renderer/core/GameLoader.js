@@ -17,7 +17,7 @@ export const DEFAULT_GAME_ORDER = Object.freeze([
     'dino-runner',             // dino runner
     'cup-shuffle',             // cup shuffle
     'sky-pilot-3d',            // ski pilot 3D
-    'bulkhead',                // cube through walls, 3D tunnel and 2D river
+    'bulkhead',                // cube or shapes of cubes through walls, 3D tunnel and 2D river
     'rhythm-memory',           // rhythm memory
     'curve-memory',            // curve memory
     'wheelie-balance',         // wheelie balance

@@ -4,13 +4,14 @@ import { InputManager } from '../../core/InputManager.js';
 import { requireFiniteNumber } from '../../core/SettingsValidation.js';
 import { GRID_DEFAULTS, GridFlight, validateGrid } from './rules.js';
 
-const ACTIONS = Object.freeze({ grid_left: 'left', grid_right: 'right', grid_up: 'up', grid_down: 'down', grid_dash: 'dash', grid_turbo: 'turbo' });
+const ACTIONS = Object.freeze({ grid_left: 'left', grid_right: 'right', grid_up: 'up', grid_down: 'down', grid_dash: 'dash', grid_turbo: 'turbo', grid_roll_left: 'rollLeft', grid_roll_right: 'rollRight', grid_yaw_left: 'yawLeft', grid_yaw_right: 'yawRight', grid_tip_away: 'tipAway', grid_tip_back: 'tipBack' });
 const RESTART_DELAY = 0.35; // s after a crash in which keys are ignored
 
 export class GridFlightBase extends BaseGame {
     /** Settings that do not change the difficulty and therefore do not split the records. */
     static nonRecordSettings = ['das', 'arr', 'turbo', 'dashTime', 'sfxVolume', 'showAim'];
     static flat = false;
+    static body = 'the cube';
     static defaults = GRID_DEFAULTS;
 
     init() {
@@ -22,9 +23,10 @@ export class GridFlightBase extends BaseGame {
         this.reset(); this.build(); this._loadBest();
     }
     reset() {
-        this.flight = new GridFlight({ ...this.settings, flat: this.constructor.flat }); this.phase = 'ready'; this.record = false; this.deadFor = 0; this.keys.length = 0;
+        this.flight = this._flight(); this.phase = 'ready'; this.record = false; this.deadFor = 0; this.keys.length = 0;
         this.viewX = this.flight.x; this.viewZ = this.flight.z; this.clock = 0;
     }
+    _flight() { return new GridFlight({ ...this.settings, flat: this.constructor.flat }); }
     /** Same settings again: only the flight starts anew, the scene stays. */
     restart() { this.reset(); this.onReset(); }
     build() {} onReset() {} onCrash() {} dispose() {}
@@ -90,9 +92,10 @@ export class GridFlightBase extends BaseGame {
 
     rows() { return [['Walls', this.flight.score], ['Best', this.best], ['Speed', `${this.flight.base.toFixed(1)} /s`]]; }
     _name(action) { const b = this.input._bindings[action]?.[0]; return !b ? '—' : b.code === 'Space' ? 'Space' : InputManager.bindingName(b); }
+    turnNote() { return []; }
     note() {
         const keys = this.constructor.flat ? '← →' : '← → ↑ ↓';
-        if (this.phase === 'ready') return [this.constructor.title, [`${keys} move the cube by one cell${this.flight.holdRepeat ? '; hold to repeat' : ''}.`, ...(this.flight.holdRepeat ? [`Hold ${this._name('grid_turbo')} for turbo.`] : []), `${this._name('grid_dash')} dashes to the next hole.`, 'Space or an arrow starts.']];
+        if (this.phase === 'ready') return [this.constructor.title, [`${keys} move ${this.constructor.body} by one cell${this.flight.holdRepeat ? '; hold to repeat' : ''}.`, ...this.turnNote(), ...(this.flight.holdRepeat ? [`Hold ${this._name('grid_turbo')} for turbo.`] : []), `${this._name('grid_dash')} dashes to the next hole.`, 'Space or an arrow starts.']];
         if (this.phase === 'dead') return [this.record ? `New record: ${this.flight.score}` : `Walls: ${this.flight.score}`, [`Speed ${this.flight.base.toFixed(1)} cells/s after ${this.flight.time.toFixed(1)} s`, 'Space to try again.']];
         return null;
     }

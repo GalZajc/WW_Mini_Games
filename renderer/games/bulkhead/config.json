@@ -1,6 +1,6 @@
 {
     "name": "Bulkhead",
-    "description": "Steer a cube cell by cell through ever faster walls: a starship tunnel in 3D or a river in 2D.",
+    "description": "Steer a cube, or turn a shape made of several cubes, through the holes of ever faster walls in a starship tunnel or on a river.",
     "icon": "🟦",
     "type": "2d"
 }

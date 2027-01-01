@@ -67,13 +67,24 @@ export class GridFlight {
             const last = this.walls[this.walls.length - 1], gap = this.gapMin + this.random() * (this.gapMax - this.gapMin);
             // The first wall is one second further away, so the player can look around.
             const y = last ? last.y + this.thickness + gap : 0.5 + this.gapMax + this.startSpeed;
-            // Any cell except the previous one, each with the same chance.
-            const cells = this.cols * this.rows, previous = last ? last.z * this.cols + last.x : -1;
-            let cell = Math.floor(this.random() * (last ? cells - 1 : cells)); if (last && cell >= previous) cell++;
-            this.walls.push({ index: this.first + this.walls.length, y, x: cell % this.cols, z: Math.floor(cell / this.cols) });
+            this.walls.push({ index: this.first + this.walls.length, y, ...this._hole(last) });
         }
         return this.walls[i - this.first];
     }
+    /** Any cell except the previous one, each with the same chance. */
+    _hole(last) {
+        const cells = this.cols * this.rows, previous = last ? last.z * this.cols + last.x : -1;
+        let cell = Math.floor(this.random() * (last ? cells - 1 : cells)); if (last && cell >= previous) cell++;
+        return { x: cell % this.cols, z: Math.floor(cell / this.cols) };
+    }
+    /** From the middle of the body to its front and back face; it is out of a hole when its middle is `clear` behind the wall. */
+    get front() { return 0.5; } get back() { return 0.5; } get clear() { return 0.5; }
+    fits(wall) { return wall.x === this.x && wall.z === this.z; }
+    _limit(axis) { return [0, (axis === 'x' ? this.cols : this.rows) - 1]; }
+    /** Right after the body has left a wall. */
+    _out() {}
+    /** Does something that was pressed inside a hole. */
+    _do(action) { return this._move(action); }
     /** Forgets walls that are far behind the cube. */
     forget(behind = 40) {
         while (this.first < this.next && this.walls.length > 1 && this.walls[0].y + this.thickness < this.y - behind) { this.walls.shift(); this.first++; }
@@ -101,8 +112,8 @@ export class GridFlight {
     }
 
     _move(direction) {
-        const [axis, sign] = DIRECTIONS[direction], to = this[axis] + sign;
-        if (to < 0 || to >= (axis === 'x' ? this.cols : this.rows)) return false;
+        const [axis, sign] = DIRECTIONS[direction], to = this[axis] + sign, [low, high] = this._limit(axis);
+        if (to < low || to > high) return false;
         this[axis] = to; this.moves++; return true;
     }
     _repeat() {
@@ -136,11 +147,11 @@ export class GridFlight {
     _walls() {
         for (;;) {
             if (this.inside) {
-                if (this.y - 0.5 <= this.inside.y + this.thickness) return;
-                this.inside = null; for (const direction of this.waiting.splice(0)) this._move(direction);
+                if (this.y - this.clear <= this.inside.y + this.thickness) return;
+                this.inside = null; this._out(); for (const action of this.waiting.splice(0)) this._do(action);
             }
-            const wall = this.nextWall; if (this.y + 0.5 < wall.y) return;
-            if (wall.x !== this.x || wall.z !== this.z) { this.y = wall.y - 0.5; this.dead = true; this.hit = wall; return; }
+            const wall = this.nextWall; if (this.y + this.front < wall.y) return;
+            if (!this.fits(wall)) { this.y = wall.y - this.front; this.dead = true; this.hit = wall; return; }
             this.inside = wall; this.next++; this.score++;
         }
     }

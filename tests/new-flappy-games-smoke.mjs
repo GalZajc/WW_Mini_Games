@@ -272,7 +272,7 @@ try {
     const bulkhead = await client.evaluate(`(async () => {
         await window.app.launchGame(window.app.gameLoader.games.find(game => game._id === 'bulkhead'));
         const collection = window.app.currentGame, result = {};
-        for (const mode of ['grid3d', 'grid2d']) {
+        for (const mode of ['grid3d', 'shapes', 'solids', 'grid2d']) {
             collection.returnToModeSelector();
             collection.selectMode(mode);
             const game = collection.child, x = game.flight.x, press = code => window.dispatchEvent(new KeyboardEvent('keydown', { code, key: code }));
@@ -331,7 +331,7 @@ try {
     if (bulkhead.cars.phase !== 'over' || bulkhead.cars.most < 6 || !bulkhead.cars.again || !bulkhead.cars.restarted || !bulkhead.cars.fills || !bulkhead.cars.recordKeys.includes('radius') || bulkhead.cars.recordKeys.includes('camera')) {
         throw new Error(`Cliff Bumpers state is invalid: ${JSON.stringify(bulkhead.cars)}`);
     }
-    for (const mode of ['grid3d', 'grid2d']) {
+    for (const mode of ['grid3d', 'shapes', 'solids', 'grid2d']) {
         const state = bulkhead[mode];
         if (state.phase !== 'playing' || state.moved !== 1 || !state.dashes || state.recordKeys.includes('das')
             || !['cols', 'startSpeed', 'acceleration', 'holdRepeat'].every(key => state.recordKeys.includes(key))) {

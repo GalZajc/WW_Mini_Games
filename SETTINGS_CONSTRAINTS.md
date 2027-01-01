@@ -120,7 +120,7 @@ Vsi profili (Classic 2D, Hoop Glider 3D in Multi-Lane 3D) se preverjajo
   prilegati skozi obroč. Radij, hitrost, razmika in razpon višine imajo enake
   pozitivne oziroma nenegativne pogoje kot zgoraj.
 
-### Bulkhead (3D tunel in 2D reka)
+### Bulkhead (3D tunel, liki iz kock in 2D reka)
 
 Dolžine so v celicah. Mreža ima cela števila celic, skupaj vsaj dve; zgornje
   meje ni. Začetna hitrost in debelina stene sta pozitivni, pospešek, DAS in
@@ -134,6 +134,17 @@ Dolžine so v celicah. Mreža ima cela števila celic, skupaj vsaj dve; zgornje
   po mreži, začetni hitrosti, pospešku, razdaljah in debelini sten ter po tem,
   ali je držanje tipke dovoljeno (v 2D še po vidni razdalji). DAS, ARR, turbo,
   trajanje sunka, zvok in prikaz cilja rekordov ne ločijo.
+
+Polyomino Tunnel in Polycube Tunnel: število kock je celo in vsaj 1, širina in
+  višina mreže pa vsaj tolikšni, da se lik v njej lahko obrne. V Polycube
+  Tunnel mora biti najmanjša razdalja med stenama večja od dvakratnega števila
+  kock, ker je lik lahko tako dolg tudi v smeri leta. Število pasti je celo in
+  nenegativno; če zanje na steni ni prostora (med luknjami je vedno vsaj ena
+  celica stene, tudi po diagonali), jih je manj. Past ima toliko celic kot prava
+  luknja, a skoznjo lik ne gre v nobeni legi. Prava luknja je vedno silhueta, ki
+  ne vsebuje manjše silhuete istega lika, zato luknje ni mogoče prevarati z
+  bolj ozko lego. Rekordi so ločeni tudi po številu kock, številu pasti in po
+  tem, ali se lik po vsaki steni spremeni.
 
 ### Colloid Climb (Free Leap, Microbe in Crowd)
 
